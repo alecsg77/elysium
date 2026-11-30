@@ -14,6 +14,7 @@ resources:
   - copilot-api-sealed-secret.yaml
   - hermes-agent-ingress.yaml
   - hermes-agent-network-policy.yaml
+  - hermes-agent-oidc-sealed-secret.yaml
   - hermes-agent-service.yaml
   - hermes-agent-webapp-auth-sealed-secret.yaml
   - openclaw-backup-repository-pv.yaml
@@ -32,6 +33,7 @@ configMapGenerator:
     files:
       - config.yaml=hermes-agent-config.yaml
     literals:
+      - oidc-issuer=https://idp.${ts_net}
       - webapp-hostname=hermes.${ts_net}
   - name: local-ai-helm-values
     files:

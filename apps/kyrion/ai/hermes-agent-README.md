@@ -20,12 +20,15 @@ port. If that proxy moves outside the pod networks configured in
 `hermes-agent-webapp-auth`, update the trusted proxy configuration and roll
 the deployment through Git.
 
-Sign in as `operator` with the password stored in Secret
-`hermes-agent-webapp-auth`. Retrieve it in a trusted terminal or password
-manager. The session signing key is stored in the same Secret.
+Choose **Self-Hosted OIDC** to sign in with your Tailscale identity through
+`tsidp`. The dedicated confidential client in Secret `hermes-agent-oidc`
+uses the Webapp URL followed by `/auth/callback` as its registered redirect
+URI. Access follows the permissions configured in `tsidp`.
 
 In Hermes Desktop, open **Settings → Gateways → Remote gateway** and enter
-the same Webapp URL. Sign in with the `operator` account and test the connection.
+the same Webapp URL, then choose the OIDC sign-in and test the connection.
+The `operator` login remains available during verification. Its password
+and session signing key are stored in Secret `hermes-agent-webapp-auth`.
 
 ## Codex sign-in
 
