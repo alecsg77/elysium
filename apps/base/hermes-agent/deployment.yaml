@@ -52,8 +52,6 @@ spec:
           image: docker.io/nousresearch/hermes-agent:v0.23.5
           args: ["gateway", "run"]
           ports:
-            - name: dashboard
-              containerPort: 9119
             - name: webapp
               containerPort: 9120
           env:
@@ -61,19 +59,8 @@ spec:
               value: "true"
             - name: API_SERVER_HOST
               value: "127.0.0.1"
-            - name: HERMES_DASHBOARD
-              value: "1"
-            - name: HERMES_DASHBOARD_HOST
-              value: "0.0.0.0"
             - name: HERMES_HOME_MODE
               value: "0700"
-            - name: DESKTOP_HOSTNAME
-              valueFrom:
-                configMapKeyRef:
-                  name: hermes-agent-config
-                  key: desktop-hostname
-            - name: HERMES_DASHBOARD_PUBLIC_URL
-              value: https://$(DESKTOP_HOSTNAME)
             - name: WEBAPP_HOSTNAME
               valueFrom:
                 configMapKeyRef:
@@ -106,10 +93,9 @@ spec:
                 - -ec
                 - |
                   curl -fsS --max-time 2 http://127.0.0.1:8642/health >/dev/null
-                  curl -fsS --max-time 2 -H "Host: $DESKTOP_HOSTNAME" http://127.0.0.1:9119/ >/dev/null
                   curl -fsS --max-time 2 -H "Host: $WEBAPP_HOSTNAME" http://127.0.0.1:9120/ >/dev/null
             periodSeconds: 10
-            timeoutSeconds: 7
+            timeoutSeconds: 5
           resources:
             requests:
               cpu: 100m

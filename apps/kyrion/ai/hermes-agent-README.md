@@ -10,25 +10,14 @@ Open the Webapp at `https://hermes.<private-domain>` from the private network.
 Traefik terminates HTTPS with the cert-manager certificate. The NetworkPolicy
 allows Traefik to reach the Webapp port. If Traefik moves outside the pod
 network configured in `hermes-agent-webapp-auth`, update the trusted proxy
-configuration and roll the deployment through Git. Apply the same rule if the
-Tailscale ingress proxy moves outside the configured pod networks.
+configuration and roll the deployment through Git.
 
 Sign in as `operator` with the password stored in Secret
 `hermes-agent-webapp-auth`. Retrieve it in a trusted terminal or password
 manager. The session signing key is stored in the same Secret.
 
-## Hermes Desktop
-
-The Tailscale ingress provides HTTPS for Hermes Desktop and the dashboard.
-Find the MagicDNS hostname after the ingress is ready:
-
-```bash
-kubectl -n ai get ingress hermes-desktop -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
-```
-
 In Hermes Desktop, open **Settings → Gateways → Remote gateway** and enter
-`https://<hostname>`. Sign in with the same `operator` account as the Webapp.
-The NetworkPolicy allows the dedicated Tailscale proxy to reach port 9119.
+the same Webapp URL. Sign in with the `operator` account and test the connection.
 
 ## Codex sign-in
 

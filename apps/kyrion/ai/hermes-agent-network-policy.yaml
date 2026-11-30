@@ -19,16 +19,3 @@ spec:
       ports:
         - port: 9120
           protocol: TCP
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: tailscale
-          podSelector:
-            matchLabels:
-              tailscale.com/managed: "true"
-              tailscale.com/parent-resource: hermes-desktop
-              tailscale.com/parent-resource-ns: ai
-              tailscale.com/parent-resource-type: ingress
-      ports:
-        - port: 9119
-          protocol: TCP
