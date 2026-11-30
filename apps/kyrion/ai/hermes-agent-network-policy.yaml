@@ -12,10 +12,13 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: kube-system
+              kubernetes.io/metadata.name: tailscale
           podSelector:
             matchLabels:
-              app.kubernetes.io/name: traefik
+              tailscale.com/managed: "true"
+              tailscale.com/parent-resource: hermes-agent-tailnet
+              tailscale.com/parent-resource-ns: ai
+              tailscale.com/parent-resource-type: ingress
       ports:
         - port: 9120
           protocol: TCP

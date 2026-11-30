@@ -6,18 +6,29 @@ on pod loopback. The image generates its API key on first boot and keeps it in
 
 ## Webapp
 
-Open the Webapp at `https://hermes.<private-domain>` from the private network.
-Traefik terminates HTTPS with the cert-manager certificate. The NetworkPolicy
-allows Traefik to reach the Webapp port. If Traefik moves outside the pod
-network configured in `hermes-agent-webapp-auth`, update the trusted proxy
-configuration and roll the deployment through Git.
+Open the Webapp at `https://hermes.<tailnet-dns-name>` from a device on the
+tailnet. The Tailscale Ingress provides HTTPS. Its status reports the hostname
+once the proxy registers.
 
-Sign in as `operator` with the password stored in Secret
-`hermes-agent-webapp-auth`. Retrieve it in a trusted terminal or password
-manager. The session signing key is stored in the same Secret.
+```bash
+kubectl -n ai get ingress hermes-agent-tailnet \
+  -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
+```
+
+The NetworkPolicy allows the dedicated Tailscale proxy to reach the Webapp
+port. If that proxy moves outside the pod networks configured in
+`hermes-agent-webapp-auth`, update the trusted proxy configuration and roll
+the deployment through Git.
+
+Choose **Self-Hosted OIDC** to sign in with your Tailscale identity through
+`tsidp`. The dedicated confidential client in Secret `hermes-agent-oidc`
+uses the Webapp URL followed by `/auth/callback` as its registered redirect
+URI. Access follows the permissions configured in `tsidp`.
 
 In Hermes Desktop, open **Settings → Gateways → Remote gateway** and enter
-the same Webapp URL. Sign in with the `operator` account and test the connection.
+the same Webapp URL, then choose the OIDC sign-in and test the connection.
+The `operator` login remains available during verification. Its password
+and session signing key are stored in Secret `hermes-agent-webapp-auth`.
 
 ## Codex sign-in
 
