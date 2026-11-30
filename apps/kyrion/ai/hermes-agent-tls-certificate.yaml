@@ -1,0 +1,11 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: hermes-agent-webapp-tls
+spec:
+  secretName: hermes-agent-webapp-tls
+  dnsNames:
+    - hermes.${PRIVATE_DOMAIN}
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt

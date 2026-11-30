@@ -1,0 +1,126 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes-agent
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hermes-agent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: hermes-agent
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: install-config
+          image: docker.io/nousresearch/hermes-agent:v0.23.5
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              config="$(mktemp /opt/data/.config.XXXXXX)"
+              trap 'rm -f -- "$config"' EXIT
+              install -o 10000 -g 10000 -m 0640 /config/config.yaml "$config"
+              cat /proxy/trusted-proxies.yaml >> "$config"
+              mv -fT "$config" /opt/data/config.yaml
+          securityContext:
+            allowPrivilegeEscalation: false
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: data
+              mountPath: /opt/data
+            - name: proxy-config
+              mountPath: /proxy
+              readOnly: true
+      containers:
+        - name: hermes
+          image: docker.io/nousresearch/hermes-agent:v0.23.5
+          args: ["gateway", "run"]
+          ports:
+            - name: webapp
+              containerPort: 9120
+          env:
+            - name: API_SERVER_ENABLED
+              value: "true"
+            - name: API_SERVER_HOST
+              value: "127.0.0.1"
+            - name: HERMES_DASHBOARD
+              value: "1"
+            - name: HERMES_DASHBOARD_HOST
+              value: "127.0.0.1"
+            - name: HERMES_HOME_MODE
+              value: "0700"
+            - name: WEBAPP_HOSTNAME
+              valueFrom:
+                configMapKeyRef:
+                  name: hermes-agent-config
+                  key: webapp-hostname
+            - name: HERMES_DASHBOARD_BASIC_AUTH_USERNAME
+              value: operator
+            - name: HERMES_DASHBOARD_BASIC_AUTH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-agent-webapp-auth
+                  key: password
+            - name: HERMES_DASHBOARD_BASIC_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-agent-webapp-auth
+                  key: session-secret
+          securityContext:
+            allowPrivilegeEscalation: false
+          startupProbe:
+            exec:
+              command: ["curl", "-fsS", "--max-time", "2", "http://127.0.0.1:8642/health"]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 36
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  curl -fsS --max-time 2 http://127.0.0.1:8642/health >/dev/null
+                  curl -fsS --max-time 2 http://127.0.0.1:9119/ >/dev/null
+                  curl -fsS --max-time 2 -H "Host: $WEBAPP_HOSTNAME" http://127.0.0.1:9120/ >/dev/null
+            periodSeconds: 10
+            timeoutSeconds: 7
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+          volumeMounts:
+            - name: data
+              mountPath: /opt/data
+      volumes:
+        - name: config
+          configMap:
+            name: hermes-agent-config
+        - name: data
+          persistentVolumeClaim:
+            claimName: hermes-agent-data
+        - name: proxy-config
+          secret:
+            secretName: hermes-agent-webapp-auth
+            items:
+              - key: trusted-proxies.yaml
+                path: trusted-proxies.yaml
