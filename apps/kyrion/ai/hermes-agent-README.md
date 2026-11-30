@@ -1,29 +1,34 @@
 # Hermes Agent on Kyrion
 
-Flux deploys one Hermes gateway in the `ai` namespace. The gateway API and
-dashboard listen on pod loopback. The image generates the gateway API key on
-first boot and keeps it in `/opt/data/.env`.
+Flux deploys one Hermes gateway in the `ai` namespace. The gateway API listens
+on pod loopback. The image generates its API key on first boot and keeps it in
+`/opt/data/.env`.
 
-## Webapp and dashboard
+## Webapp
 
 Open the Webapp at `https://hermes.<private-domain>` from the private network.
 Traefik terminates HTTPS with the cert-manager certificate. The NetworkPolicy
 allows Traefik to reach the Webapp port. If Traefik moves outside the pod
 network configured in `hermes-agent-webapp-auth`, update the trusted proxy
-configuration and roll the deployment through Git.
+configuration and roll the deployment through Git. Apply the same rule if the
+Tailscale ingress proxy moves outside the configured pod networks.
 
 Sign in as `operator` with the password stored in Secret
 `hermes-agent-webapp-auth`. Retrieve it in a trusted terminal or password
 manager. The session signing key is stored in the same Secret.
 
-Open the dashboard at <http://127.0.0.1:9119> while running:
+## Hermes Desktop
+
+The Tailscale ingress provides HTTPS for Hermes Desktop and the dashboard.
+Find the MagicDNS hostname after the ingress is ready:
 
 ```bash
-kubectl -n ai port-forward --address 127.0.0.1 deployment/hermes-agent 9119:9119
+kubectl -n ai get ingress hermes-desktop -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
 ```
 
-Access requires Kubernetes permission to port-forward to the pod. Use the
-default localhost binding and close the tunnel when finished.
+In Hermes Desktop, open **Settings → Gateways → Remote gateway** and enter
+`https://<hostname>`. Sign in with the same `operator` account as the Webapp.
+The NetworkPolicy allows the dedicated Tailscale proxy to reach port 9119.
 
 ## Codex sign-in
 

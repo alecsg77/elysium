@@ -12,6 +12,8 @@ resources:
   - ../../base/orca-hub
   - ../../base/paperclip
   - copilot-api-sealed-secret.yaml
+  - hermes-agent-desktop-ingress.yaml
+  - hermes-agent-desktop-service.yaml
   - hermes-agent-ingress.yaml
   - hermes-agent-network-policy.yaml
   - hermes-agent-service.yaml
@@ -33,6 +35,7 @@ configMapGenerator:
     files:
       - config.yaml=hermes-agent-config.yaml
     literals:
+      - desktop-hostname=hermes-desktop.${ts_net}
       - webapp-hostname=hermes.${PRIVATE_DOMAIN}
   - name: local-ai-helm-values
     files:
