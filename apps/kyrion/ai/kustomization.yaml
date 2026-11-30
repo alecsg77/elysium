@@ -15,7 +15,6 @@ resources:
   - hermes-agent-ingress.yaml
   - hermes-agent-network-policy.yaml
   - hermes-agent-service.yaml
-  - hermes-agent-tls-certificate.yaml
   - hermes-agent-webapp-auth-sealed-secret.yaml
   - openclaw-backup-repository-pv.yaml
   - openclaw-backup-repository-pvc.yaml
@@ -33,7 +32,7 @@ configMapGenerator:
     files:
       - config.yaml=hermes-agent-config.yaml
     literals:
-      - webapp-hostname=hermes.${PRIVATE_DOMAIN}
+      - webapp-hostname=hermes.${ts_net}
   - name: local-ai-helm-values
     files:
       - values.yaml=local-ai-values.yaml

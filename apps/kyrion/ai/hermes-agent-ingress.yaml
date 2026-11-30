@@ -1,24 +1,14 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: hermes-agent-webapp
-  annotations:
-    external-dns.alpha.kubernetes.io/hostname: hermes.${PRIVATE_DOMAIN}
-    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+  name: hermes-agent-tailnet
 spec:
-  ingressClassName: traefik
-  rules:
-    - host: hermes.${PRIVATE_DOMAIN}
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: hermes-agent-webapp
-                port:
-                  name: http
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: hermes-agent-webapp
+      port:
+        name: http
   tls:
     - hosts:
-        - hermes.${PRIVATE_DOMAIN}
-      secretName: hermes-agent-webapp-tls
+        - hermes
