@@ -81,18 +81,6 @@ spec:
                 secretKeyRef:
                   name: hermes-agent-oidc
                   key: client-secret
-            - name: HERMES_DASHBOARD_BASIC_AUTH_USERNAME
-              value: operator
-            - name: HERMES_DASHBOARD_BASIC_AUTH_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: hermes-agent-webapp-auth
-                  key: password
-            - name: HERMES_DASHBOARD_BASIC_AUTH_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: hermes-agent-webapp-auth
-                  key: session-secret
           securityContext:
             allowPrivilegeEscalation: false
           startupProbe:

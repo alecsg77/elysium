@@ -27,8 +27,6 @@ URI. Access follows the permissions configured in `tsidp`.
 
 In Hermes Desktop, open **Settings → Gateways → Remote gateway** and enter
 the same Webapp URL, then choose the OIDC sign-in and test the connection.
-The `operator` login remains available during verification. Its password
-and session signing key are stored in Secret `hermes-agent-webapp-auth`.
 
 ## Codex sign-in
 
