@@ -86,7 +86,7 @@ spec:
       - name: shared-config
         path: /config
         existingConfigMap: openclaw-config
-      - name: tmp-volume
+      - name: shared-tmp-volume
         path: /tmp
         emptyDir: true
       - name: shared-openclaw-cache
@@ -107,6 +107,8 @@ spec:
             cpu: 100m
             memory: 64Mi
         command: |
+          # OpenClaw requires sticky protection on the shared temporary directory.
+          chmod +t /tmp || exit 1
           mkdir -p /home/node/.openclaw/workspace
           mkdir -p /home/node/.openclaw/.npm
           mkdir -p /home/node/.cache
