@@ -115,6 +115,9 @@ spec:
           chown 1000:1000 /home/node/.openclaw /home/node/.openclaw/workspace
           chown 1000:1000 /home/node/.openclaw/.npm
           chown 1000:1000 /home/node/.cache
+          # Clear inherited setgid too, so the private cache mode is exactly 0700.
+          chmod 00700 /home/node/.cache || exit 1
+          chmod +t /home/node/.openclaw || exit 1
           if [ ! -f /home/node/.openclaw/openclaw.json ]; then
             cp /config/openclaw.json /home/node/.openclaw/openclaw.json
           fi
