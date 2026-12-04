@@ -120,10 +120,33 @@ spec:
           chmod +t /home/node/.openclaw || exit 1
           if [ ! -f /home/node/.openclaw/openclaw.json ]; then
             cp /config/openclaw.json /home/node/.openclaw/openclaw.json
+            chown 1000:1000 /home/node/.openclaw/openclaw.json
           fi
           if [ ! -f /home/node/.openclaw/workspace/AGENTS.md ]; then
             cp /config/AGENTS.md /home/node/.openclaw/workspace/AGENTS.md
           fi
+      - name: apply-provider-policy
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+          readOnlyRootFilesystem: true
+          runAsGroup: 1000
+          runAsNonRoot: true
+          runAsUser: 1000
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: "1"
+            memory: 512Mi
+        command: |
+          # Use the runtime UID and let OpenClaw update its retained configuration
+          # before the Gateway acquires exclusive ownership of the state.
+          export HOME=/home/node OPENCLAW_CONFIG_DIR=/home/node/.openclaw
+          exec openclaw config patch --file /config/provider-policy.json
     container:
       name: gateway
       # Keep the image entrypoint: it runs Doctor under exclusive maintenance
@@ -135,18 +158,6 @@ spec:
           value: /home/node/.openclaw/.npm
         - name: npm_config_cache
           value: /home/node/.openclaw/.npm
-        - name: COPILOT_GITHUB_TOKEN
-          valueFrom:
-            secretKeyRef:
-              name: openclaw-copilot-auth
-              key: COPILOT_GITHUB_TOKEN
-              optional: true
-        - name: GH_TOKEN
-          valueFrom:
-            secretKeyRef:
-              name: openclaw-copilot-auth
-              key: GH_TOKEN
-              optional: true
         - name: HOME
           value: /home/node
         - name: OPENCLAW_CONFIG_DIR
@@ -158,30 +169,6 @@ spec:
             secretKeyRef:
               name: openclaw-secrets
               key: OPENCLAW_GATEWAY_TOKEN
-        - name: ANTHROPIC_API_KEY
-          valueFrom:
-            secretKeyRef:
-              name: openclaw-secrets
-              key: ANTHROPIC_API_KEY
-              optional: true
-        - name: OPENAI_API_KEY
-          valueFrom:
-            secretKeyRef:
-              name: openclaw-secrets
-              key: OPENAI_API_KEY
-              optional: true
-        - name: GEMINI_API_KEY
-          valueFrom:
-            secretKeyRef:
-              name: openclaw-secrets
-              key: GEMINI_API_KEY
-              optional: true
-        - name: OPENROUTER_API_KEY
-          valueFrom:
-            secretKeyRef:
-              name: openclaw-secrets
-              key: OPENROUTER_API_KEY
-              optional: true
       # Doctor may migrate retained databases before the Gateway binds. Defer
       # liveness checks until activation finishes, within the Helm timeout.
       startupProbe:

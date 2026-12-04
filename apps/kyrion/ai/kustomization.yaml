@@ -5,13 +5,12 @@ namespace: ai
 
 resources:
   - namespace.yaml
-  - ../../base/copilot-api
   - ../../base/hermes-agent
   - ../../base/local-ai
   - ../../base/openclaw
   - ../../base/orca-hub
   - ../../base/paperclip
-  - copilot-api-sealed-secret.yaml
+  - copilot-api-data-pvc.yaml
   - hermes-agent-ingress.yaml
   - hermes-agent-network-policy.yaml
   - hermes-agent-oidc-sealed-secret.yaml
@@ -23,7 +22,6 @@ resources:
   - openclaw-backup-schedule.yaml
   - openclaw-sealed-secret.yaml
   - openclaw-tls-certificate.yaml
-  - openclaw-copilot-auth-secret.yaml
   - orca-hub-ingress.yaml
   - paperclip-db-auth-sealed-secret.yaml
   - paperclip-sealed-secret.yaml
