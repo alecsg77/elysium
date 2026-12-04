@@ -10,7 +10,6 @@ resources:
   - ../../base/openclaw
   - ../../base/orca-hub
   - ../../base/paperclip
-  - copilot-api-data-pvc.yaml
   - hermes-agent-ingress.yaml
   - hermes-agent-network-policy.yaml
   - hermes-agent-oidc-sealed-secret.yaml

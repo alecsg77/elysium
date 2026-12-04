@@ -39,17 +39,6 @@ data:
       },
       "cron": { "enabled": false }
     }
-  provider-policy.json: |
-    {
-      "agents": {
-        "defaults": {
-          "models": { "github-copilot/gpt-5.5": null }
-        }
-      },
-      "plugins": {
-        "entries": { "github-copilot": { "enabled": false } }
-      }
-    }
   AGENTS.md: |
     # OpenClaw Assistant
 
