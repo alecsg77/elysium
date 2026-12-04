@@ -135,18 +135,6 @@ spec:
           value: /home/node/.openclaw/.npm
         - name: npm_config_cache
           value: /home/node/.openclaw/.npm
-        - name: COPILOT_GITHUB_TOKEN
-          valueFrom:
-            secretKeyRef:
-              name: openclaw-copilot-auth
-              key: COPILOT_GITHUB_TOKEN
-              optional: true
-        - name: GH_TOKEN
-          valueFrom:
-            secretKeyRef:
-              name: openclaw-copilot-auth
-              key: GH_TOKEN
-              optional: true
         - name: HOME
           value: /home/node
         - name: OPENCLAW_CONFIG_DIR
@@ -158,30 +146,6 @@ spec:
             secretKeyRef:
               name: openclaw-secrets
               key: OPENCLAW_GATEWAY_TOKEN
-        - name: ANTHROPIC_API_KEY
-          valueFrom:
-            secretKeyRef:
-              name: openclaw-secrets
-              key: ANTHROPIC_API_KEY
-              optional: true
-        - name: OPENAI_API_KEY
-          valueFrom:
-            secretKeyRef:
-              name: openclaw-secrets
-              key: OPENAI_API_KEY
-              optional: true
-        - name: GEMINI_API_KEY
-          valueFrom:
-            secretKeyRef:
-              name: openclaw-secrets
-              key: GEMINI_API_KEY
-              optional: true
-        - name: OPENROUTER_API_KEY
-          valueFrom:
-            secretKeyRef:
-              name: openclaw-secrets
-              key: OPENROUTER_API_KEY
-              optional: true
       # Doctor may migrate retained databases before the Gateway binds. Defer
       # liveness checks until activation finishes, within the Helm timeout.
       startupProbe:
