@@ -10,6 +10,7 @@ resources:
   - ../../base/openclaw
   - ../../base/orca-hub
   - ../../base/paperclip
+  - hermes-agent-api-service.yaml
   - hermes-agent-ingress.yaml
   - hermes-agent-network-policy.yaml
   - hermes-agent-oidc-sealed-secret.yaml
@@ -46,4 +47,5 @@ configMapGenerator:
         reconcile.fluxcd.io/watch: Enabled
 
 patches:
+  - path: hermes-agent-api-patch.yaml
   - path: orca-hub-patch.yaml
