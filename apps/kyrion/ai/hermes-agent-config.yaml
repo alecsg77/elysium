@@ -5,6 +5,10 @@ model:
 auth:
   adopt_external_logins: false
 
+gateway:
+  api_server:
+    max_concurrent_runs: 1
+
 memory:
   memory_enabled: true
   user_profile_enabled: true
