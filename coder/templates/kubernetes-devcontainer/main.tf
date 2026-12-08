@@ -368,7 +368,13 @@ resource "coder_agent" "main" {
   startup_script = <<-EOT
     set -e
 
-    # Add any commands that should be executed at workspace startup (e.g install requirements, start a program, etc) here
+    workspace_node=/workspaces/.local/bin/node
+    local_node="$HOME/.local/bin/node"
+    if [ -x "$workspace_node" ] && [ ! -e "$local_node" ] && [ ! -L "$local_node" ] &&
+      ! command -v node >/dev/null 2>&1; then
+      mkdir -p "$HOME/.local/bin"
+      ln -s "$workspace_node" "$local_node"
+    fi
   EOT
   dir            = "/workspaces"
 
