@@ -1,5 +1,10 @@
 {
   "features": {
+    "ghcr.io/devcontainers-extra/features/apt-get-packages:1": {
+      "version": "1.0.8",
+      "resolved": "ghcr.io/devcontainers-extra/features/apt-get-packages@sha256:776fa11c30c50fa91d5e1bf050444b0f130827457109c349db92e8e126b750ec",
+      "integrity": "sha256:776fa11c30c50fa91d5e1bf050444b0f130827457109c349db92e8e126b750ec"
+    },
     "ghcr.io/devcontainers-extra/features/renovate-cli:2": {
       "version": "2.0.16",
       "resolved": "ghcr.io/devcontainers-extra/features/renovate-cli@sha256:3653309f6b17363ce9cd63d07b35a3c986b08ad24b2aeecf418d9e5e3aaf3520",

@@ -55,6 +55,9 @@
 			"version": "1.27.0"
 		},
 		"ghcr.io/devcontainers/features/terraform:1": {},
+		"ghcr.io/devcontainers-extra/features/apt-get-packages:1": {
+			"packages": "yamllint"
+		},
 		"ghcr.io/devcontainers/features/github-cli:1": {},
 		"./features/coder-cli": {},
 		"ghcr.io/tailscale/codespace/tailscale:1": {},
