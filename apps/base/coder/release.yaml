@@ -113,6 +113,8 @@ spec:
           value: "mcp-server-http"
         - name: CODER_MAX_TOKEN_LIFETIME
           value: "8760h"
+        - name: CODER_OAUTH2_PROVIDER_ENABLE
+          value: "true"
       podAnnotations:
         prometheus.io/scrape: "true"
         prometheus.io/port: "2112"
