@@ -5,3 +5,12 @@ resources:
   - resourceset-image-automation.yaml
   - paperclip-db-release.yaml
   - paperclip-release.yaml
+
+configMapGenerator:
+  - name: paperclip-coder-ssh
+    files:
+      - coder.conf=coder-ssh.conf
+      - coder-connect=coder-connect.sh
+      - coder-oauth.cjs=coder-oauth.cjs
+    options:
+      disableNameSuffixHash: true

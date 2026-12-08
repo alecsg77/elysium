@@ -23,6 +23,7 @@ resources:
   - openclaw-sealed-secret.yaml
   - openclaw-tls-certificate.yaml
   - orca-hub-ingress.yaml
+  - paperclip-coder-access-sealed-secret.yaml
   - paperclip-db-auth-sealed-secret.yaml
   - paperclip-sealed-secret.yaml
 
