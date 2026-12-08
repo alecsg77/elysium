@@ -44,6 +44,21 @@ spec:
         type: RuntimeDefault
     podSpec:
       automountServiceAccountToken: false
+      initContainers:
+        - name: install-coder-client
+          image: ghcr.io/coder/coder:v2.40.0@sha256:175abc3dde31fdfa258069c30c23b168a02add283cac732bcefda58a0519a0ef
+          command: ["/bin/sh", "-ec", "cp /opt/coder /client/coder && chmod 0555 /client/coder"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            runAsGroup: 1001
+            runAsNonRoot: true
+            runAsUser: 1001
+          volumeMounts:
+            - name: coder-client
+              mountPath: /client
     # Match the image's node user so bundled plugins can build in /app.
     securityContext:
       allowPrivilegeEscalation: false
@@ -79,6 +94,12 @@ spec:
     existingSecrets:
       - name: paperclip-secrets
     volumes:
+      - name: coder-client
+        path: /opt/paperclip-coder
+        emptyDir: true
+      - name: coder-ssh-config
+        path: /etc/ssh/ssh_config.d
+        existingConfigMap: paperclip-coder-ssh
       - name: data
         path: /paperclip
         size: 10Gi

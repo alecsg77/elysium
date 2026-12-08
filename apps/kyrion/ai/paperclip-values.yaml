@@ -15,6 +15,10 @@ vars:
 nodeSelector:
   kubernetes.io/arch: amd64
 
+existingFileSecrets:
+  - name: paperclip-coder-access
+    path: /var/run/paperclip-coder
+
 # Paperclip rejects kubelet's default Pod-IP Host header in authenticated mode.
 # Override only the host header so OneChart retains the shared probe path and timing.
 container:
