@@ -11,7 +11,7 @@ async function accessToken(credentials, state, request = fetch) {
     return cached.accessToken;
   }
 
-  const tokenUrl = new URL("/oauth2/tokens", read("url"));
+  const tokenUrl = new URL("/oauth2/tokens", process.env.PAPERCLIP_CODER_URL);
   if (tokenUrl.protocol !== "https:") throw new Error("Coder OAuth requires HTTPS");
 
   const refreshToken = cached?.refreshToken ?? read("refresh-token");
@@ -19,7 +19,7 @@ async function accessToken(credentials, state, request = fetch) {
     method: "POST",
     body: new URLSearchParams({
       grant_type: "refresh_token",
-      client_id: read("client-id"),
+      client_id: process.env.PAPERCLIP_CODER_CLIENT_ID,
       client_secret: read("client-secret"),
       refresh_token: refreshToken,
     }),
