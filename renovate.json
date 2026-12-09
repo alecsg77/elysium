@@ -144,6 +144,30 @@
       "automerge": false
     },
     {
+      "description": "Bump the Orca Hub release when its Dockerfile dependencies change",
+      "matchManagers": ["dockerfile"],
+      "matchFileNames": ["images/orca-hub/context/Dockerfile"],
+      "rebaseWhen": "behind-base-branch",
+      "bumpVersions": [
+        {
+          "filePatterns": ["images/orca-hub/VERSION"],
+          "matchStrings": ["^(?<version>\\d+\\.\\d+\\.\\d+)\\r?\\n?$"],
+          "bumpType": "patch"
+        }
+      ]
+    },
+    {
+      "description": "Automerge Orca Hub Ubuntu digest refreshes after the required image build",
+      "matchManagers": ["dockerfile"],
+      "matchFileNames": ["images/orca-hub/context/Dockerfile"],
+      "matchPackageNames": ["ubuntu"],
+      "matchUpdateTypes": ["digest"],
+      "automerge": true,
+      "automergeType": "pr",
+      "automergeStrategy": "squash",
+      "platformAutomerge": true
+    },
+    {
       "description": "Require reviewed PRs for n8n hosting manifests and PostgreSQL",
       "matchManagers": ["flux"],
       "matchPackageNames": ["n8n-io/n8n-hosting", "postgres"],
