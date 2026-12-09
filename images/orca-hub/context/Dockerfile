@@ -11,7 +11,7 @@ RUN asset=orca-server-linux-x64.tar.gz \
     && tar -xzf "$asset" --strip-components=1 -C server \
     && test -x server/bin/orca-ide
 
-FROM ghcr.io/coder/coder:v2.39.0@sha256:5fb8f624dc0d33be89c72c7b2e384cdc7c2c5ac0d5847348d3aa0edaf058605c AS coder
+FROM ghcr.io/coder/coder:v2.40.1@sha256:6b9775ff95e561d6ed4777fc14be397682d0c5e91673e40e3e7c84eb31f06cf5 AS coder
 FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl git openssh-client procps tini \
