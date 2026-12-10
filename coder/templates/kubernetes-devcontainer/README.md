@@ -40,9 +40,6 @@ with [`envbuilder`](https://github.com/coder/envbuilder).
 The Git repository is cloned inside the `/workspaces` volume if not present.
 Any local changes to the Devcontainer files inside the volume will be applied when you restart the workspace.
 
-If the base image lacks Node.js, a workspace can keep a verified Node.js
-binary at `/workspaces/.local/bin/node`. On startup, the template links that
-binary into the agent user's local bin directory for non-interactive SSH.
 As you might suspect, any tools or files outside of `/workspaces` or not added as part of the Devcontainer specification are not persisted.
 Edit the `devcontainer.json` instead!
 
