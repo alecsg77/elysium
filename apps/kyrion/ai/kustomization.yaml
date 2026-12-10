@@ -46,6 +46,12 @@ configMapGenerator:
       disableNameSuffixHash: true
       labels:
         reconcile.fluxcd.io/watch: Enabled
+  - name: paperclip-coder-settings
+    literals:
+      - url=https://coder.${PRIVATE_DOMAIN}
+      - client-id=e989ae17-579c-4c30-8716-1d69c8f2aa43
+    options:
+      disableNameSuffixHash: true
 
 patches:
   - path: hermes-agent-api-patch.yaml

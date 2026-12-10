@@ -52,6 +52,8 @@ available for existing environments during migration.
 
 OpenSSH starts the Coder client for each connection. Coder authenticates the
 workspace peer and connects to the SSH service built into its workspace agent.
+The deployment mounts the Coder URL and OAuth client ID as files so SSH can
+read them during runs that start with a restricted environment.
 Keep task checkouts and results on the workspace volume.
 
 The SSH client reuses a valid access token and automatically refreshes it when
