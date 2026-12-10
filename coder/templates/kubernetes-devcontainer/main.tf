@@ -363,20 +363,9 @@ resource "kubernetes_deployment_v1" "main" {
 }
 
 resource "coder_agent" "main" {
-  arch           = data.coder_provisioner.me.arch
-  os             = "linux"
-  startup_script = <<-EOT
-    set -e
-
-    workspace_node=/workspaces/.local/bin/node
-    local_node="$HOME/.local/bin/node"
-    if [ -x "$workspace_node" ] && [ ! -e "$local_node" ] && [ ! -L "$local_node" ] &&
-      ! command -v node >/dev/null 2>&1; then
-      mkdir -p "$HOME/.local/bin"
-      ln -s "$workspace_node" "$local_node"
-    fi
-  EOT
-  dir            = "/workspaces"
+  arch = data.coder_provisioner.me.arch
+  os   = "linux"
+  dir  = "/workspaces"
 
   # These environment variables allow you to make Git commits right away after creating a
   # workspace. Note that they take precedence over configuration defined in ~/.gitconfig!
