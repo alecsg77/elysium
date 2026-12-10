@@ -231,10 +231,10 @@ resource "kubernetes_deployment_v1" "main" {
 module "codex" {
   count         = data.coder_workspace.me.start_count
   source        = "registry.coder.com/coder-labs/codex/coder"
-  version       = "5.5.1"
+  version       = "5.5.2"
   agent_id      = coder_agent.main.id
   workdir       = "/workspaces/project"
-  codex_version = "0.172.0" # renovate: datasource=github-releases depName=openai/codex extractVersion=^rust-v(?<version>\d+\.\d+\.\d+)$ versioning=semver
+  codex_version = "0.175.0" # renovate: datasource=github-releases depName=openai/codex extractVersion=^rust-v(?<version>\d+\.\d+\.\d+)$ versioning=semver
   manage_config = false
 }
 resource "coder_script" "opencode" {

@@ -86,7 +86,7 @@ spec:
       - name: shared-config
         path: /config
         existingConfigMap: openclaw-config
-      - name: tmp-volume
+      - name: shared-tmp-volume
         path: /tmp
         emptyDir: true
       - name: shared-openclaw-cache
@@ -107,12 +107,17 @@ spec:
             cpu: 100m
             memory: 64Mi
         command: |
+          # OpenClaw requires sticky protection on the shared temporary directory.
+          chmod +t /tmp || exit 1
           mkdir -p /home/node/.openclaw/workspace
           mkdir -p /home/node/.openclaw/.npm
           mkdir -p /home/node/.cache
           chown 1000:1000 /home/node/.openclaw /home/node/.openclaw/workspace
           chown 1000:1000 /home/node/.openclaw/.npm
           chown 1000:1000 /home/node/.cache
+          # Clear inherited setgid too, so the private cache mode is exactly 0700.
+          chmod 00700 /home/node/.cache || exit 1
+          chmod +t /home/node/.openclaw || exit 1
           if [ ! -f /home/node/.openclaw/openclaw.json ]; then
             cp /config/openclaw.json /home/node/.openclaw/openclaw.json
           fi
@@ -130,18 +135,6 @@ spec:
           value: /home/node/.openclaw/.npm
         - name: npm_config_cache
           value: /home/node/.openclaw/.npm
-        - name: COPILOT_GITHUB_TOKEN
-          valueFrom:
-            secretKeyRef:
-              name: openclaw-copilot-auth
-              key: COPILOT_GITHUB_TOKEN
-              optional: true
-        - name: GH_TOKEN
-          valueFrom:
-            secretKeyRef:
-              name: openclaw-copilot-auth
-              key: GH_TOKEN
-              optional: true
         - name: HOME
           value: /home/node
         - name: OPENCLAW_CONFIG_DIR
@@ -153,30 +146,6 @@ spec:
             secretKeyRef:
               name: openclaw-secrets
               key: OPENCLAW_GATEWAY_TOKEN
-        - name: ANTHROPIC_API_KEY
-          valueFrom:
-            secretKeyRef:
-              name: openclaw-secrets
-              key: ANTHROPIC_API_KEY
-              optional: true
-        - name: OPENAI_API_KEY
-          valueFrom:
-            secretKeyRef:
-              name: openclaw-secrets
-              key: OPENAI_API_KEY
-              optional: true
-        - name: GEMINI_API_KEY
-          valueFrom:
-            secretKeyRef:
-              name: openclaw-secrets
-              key: GEMINI_API_KEY
-              optional: true
-        - name: OPENROUTER_API_KEY
-          valueFrom:
-            secretKeyRef:
-              name: openclaw-secrets
-              key: OPENROUTER_API_KEY
-              optional: true
       # Doctor may migrate retained databases before the Gateway binds. Defer
       # liveness checks until activation finishes, within the Helm timeout.
       startupProbe:

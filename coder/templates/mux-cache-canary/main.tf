@@ -139,7 +139,7 @@ resource "coder_script" "install-gh-cli" {
   display_name = "Install GitHub CLI"
   icon         = "/icon/terminal.svg"
   script = templatefile("${path.module}/scripts/install-gh-cli.sh.tftpl", {
-    version = "2.105.0" # renovate: datasource=github-releases depName=cli/cli extractVersion=^v(?<version>.+)$
+    version = "2.106.1" # renovate: datasource=github-releases depName=cli/cli extractVersion=^v(?<version>.+)$
   })
   run_on_start       = true
   start_blocks_login = false
@@ -190,7 +190,7 @@ module "mux" {
 module "devcontainers-cli" {
   count              = data.coder_workspace.me.start_count
   source             = "registry.coder.com/coder/devcontainers-cli/coder"
-  version            = "2.0.0"
+  version            = "2.0.1"
   agent_id           = coder_agent.main.id
   start_blocks_login = false
 }
@@ -348,7 +348,7 @@ resource "kubernetes_deployment" "main" {
           }
           env {
             name  = "CODER_INNER_IMAGE"
-            value = "codercom/enterprise-node:ubuntu-20261123"
+            value = "codercom/enterprise-node:ubuntu-20261207"
           }
           env {
             name  = "CODER_INNER_USERNAME"

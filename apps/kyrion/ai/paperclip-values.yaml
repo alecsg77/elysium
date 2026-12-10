@@ -11,9 +11,15 @@ vars:
   PAPERCLIP_PUBLIC_URL: https://paperclip.${ts_net}
   PAPERCLIP_AUTH_PUBLIC_BASE_URL: https://paperclip.${ts_net}
   PAPERCLIP_ALLOWED_HOSTNAMES: paperclip.${ts_net}
+  PAPERCLIP_CODER_URL: "https://coder.${PRIVATE_DOMAIN}"
+  PAPERCLIP_CODER_CLIENT_ID: "e989ae17-579c-4c30-8716-1d69c8f2aa43"
 # The official cloud image currently publishes linux/amd64 only.
 nodeSelector:
   kubernetes.io/arch: amd64
+
+existingFileSecrets:
+  - name: paperclip-coder-access
+    path: /var/run/paperclip-coder
 
 # Paperclip rejects kubelet's default Pod-IP Host header in authenticated mode.
 # Override only the host header so OneChart retains the shared probe path and timing.

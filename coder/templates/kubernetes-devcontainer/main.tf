@@ -116,7 +116,7 @@ data "coder_parameter" "repo" {
 }
 
 data "coder_parameter" "fallback_image" {
-  default      = "codercom/enterprise-base:ubuntu-20261123"
+  default      = "codercom/enterprise-base:ubuntu-20261207"
   description  = "This image runs if the devcontainer fails to build."
   display_name = "Fallback Image"
   mutable      = true
@@ -363,14 +363,9 @@ resource "kubernetes_deployment_v1" "main" {
 }
 
 resource "coder_agent" "main" {
-  arch           = data.coder_provisioner.me.arch
-  os             = "linux"
-  startup_script = <<-EOT
-    set -e
-
-    # Add any commands that should be executed at workspace startup (e.g install requirements, start a program, etc) here
-  EOT
-  dir            = "/workspaces"
+  arch = data.coder_provisioner.me.arch
+  os   = "linux"
+  dir  = "/workspaces"
 
   # These environment variables allow you to make Git commits right away after creating a
   # workspace. Note that they take precedence over configuration defined in ~/.gitconfig!
@@ -477,7 +472,7 @@ module "jetbrains" {
 module "codex" {
   count               = data.coder_workspace.me.start_count
   source              = "registry.coder.com/coder-labs/codex/coder"
-  version             = "5.5.1"
+  version             = "5.5.2"
   agent_id            = coder_agent.main.id
   workdir             = local.workspace_folder
   post_install_script = file("${path.module}/scripts/install-codex-code-mode-host.sh")

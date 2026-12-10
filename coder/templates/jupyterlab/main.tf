@@ -284,7 +284,7 @@ resource "kubernetes_deployment" "main" {
 
         container {
           name              = "dev"
-          image             = "codercom/enterprise-base:ubuntu-20261123"
+          image             = "codercom/enterprise-base:ubuntu-20261207"
           image_pull_policy = "IfNotPresent"
           command           = ["sh", "-c", coder_agent.main.init_script]
           security_context {
@@ -346,7 +346,7 @@ resource "kubernetes_deployment" "main" {
 module "jupyterlab" {
   count     = data.coder_workspace.me.start_count
   source    = "registry.coder.com/coder/jupyterlab/coder"
-  version   = "1.3.1"
+  version   = "1.3.2"
   agent_id  = coder_agent.main.id
   subdomain = true
 }

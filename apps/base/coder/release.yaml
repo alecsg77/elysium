@@ -110,9 +110,11 @@ spec:
         - name: CODER_LOGGING_HUMAN
           value: "/dev/stderr"
         - name: CODER_EXPERIMENTS
-          value: "oauth2,mcp-server-http"
+          value: "mcp-server-http"
         - name: CODER_MAX_TOKEN_LIFETIME
           value: "8760h"
+        - name: CODER_OAUTH2_PROVIDER_ENABLE
+          value: "true"
       podAnnotations:
         prometheus.io/scrape: "true"
         prometheus.io/port: "2112"

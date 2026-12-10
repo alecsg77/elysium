@@ -10,10 +10,10 @@ resources:
   - bazarr
   - coder
   - configarr
-  - copilot-api
   - error-pages
   - fission
   - flaresolverr
+  - hermes-agent
   - jellyfin
   - librechat
   - lidarr
