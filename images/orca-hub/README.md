@@ -1,11 +1,10 @@
 # Orca Hub image
 
 This image installs the official checksum-pinned Orca Server 1.4.266
-archive for Linux amd64. Coder CLI 2.39.0 and OpenSSH remain available for
+archive for Linux amd64. A pinned Coder CLI and OpenSSH remain available for
 administrative use. The hub runs its own Orca runtime.
 
-Build with `docker build -t elysium/orca-hub:2.0.0 images/orca-hub/context`.
-See the [image catalog](../README.md) for build and publication conventions.
+See the [image catalog](../README.md) for the build command and publication conventions.
 To update Orca, change `ORCA_VERSION` and the matching server archive
 `ORCA_SHA256` in `context/Dockerfile`, then increment `VERSION`.
 

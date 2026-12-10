@@ -11,9 +11,9 @@ Keep documentation outside `context/`; all tracked files and executable modes in
 that directory participate in change detection. Base/source images are digest-pinned
 so an upstream tag changing in place cannot silently change a release's inputs.
 
-| Image | Image release | Bundled application | Platform |
+| Image | Version file | Bundled application | Platform |
 | --- | --- | --- | --- |
-| [orca-hub](orca-hub/README.md) | 2.0.0 | Orca Server 1.4.266 | Linux amd64 |
+| [orca-hub](orca-hub/README.md) | [VERSION](orca-hub/VERSION) | Orca Server 1.4.266 | Linux amd64 |
 
 ## Build and publication
 
@@ -60,10 +60,13 @@ SemVer tags are supported; prerelease tags and build metadata are not used by th
 catalog. `VERSION` is written into the image's OCI metadata, so changing it is itself
 an image input change.
 
-Renovate opens reviewed PRs for Dockerfile source/base tags and digests. Such PRs
-must also increment `VERSION` before merging. Upstream binary versions and their
-checksums are updated together following the image README. The hub's Orca
-version and server archive SHA-256 remain a manual pair.
+Renovate increments `orca-hub/VERSION` by one patch release when it updates a
+Dockerfile dependency and rebases outdated branches against `main`. Ubuntu digest
+refreshes use native squash auto-merge after the required checks pass, including
+the image build. Tag changes and other image dependencies go through review. Set
+the appropriate image release if the update changes the compatibility contract.
+Update the hub's Orca version and server archive SHA-256 together following the
+image README.
 
 Build the image and repeat runtime acceptance checks before promoting an update.
 Do not put credentials, SSH keys or runtime profiles in a build context. Publishing
