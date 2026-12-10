@@ -42,11 +42,17 @@ previous SealedSecret manifest as the Git rollback point.
 
 ## Coder workspace execution
 
-The Paperclip SSH environment uses the host alias `paperclip-coder-workspace`.
+Create and start workspaces in Coder. In Paperclip, create an SSH execution
+environment with host `coder-workspace.<workspace>` for a workspace owned by
+the OAuth identity, or `coder-workspace.<owner>.<workspace>` to specify the
+owner. Set the remote workspace directory and assign the environment to the
+agent or project in Paperclip. Coder checks whether the OAuth identity can
+access each workspace. The legacy alias `paperclip-coder-workspace` remains
+available for existing environments during migration.
+
 OpenSSH starts the Coder client for each connection. Coder authenticates the
 workspace peer and connects to the SSH service built into its workspace agent.
-The workspace must already be running. Use a provider login that survives the
-workspace lifecycle and keep task checkouts and results on the workspace volume.
+Keep task checkouts and results on the workspace volume.
 
 The SSH client reuses a valid access token and automatically refreshes it when
 the next connection needs one. A file lock serializes refreshes. The latest
