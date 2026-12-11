@@ -3,24 +3,24 @@ const path = require("node:path");
 
 const refreshMarginMs = 5 * 60 * 1000;
 
-async function accessToken(credentials, state, request = fetch) {
-  const read = (key) => fs.readFileSync(path.join(credentials, key), "utf8").trim();
+async function accessToken(credentials, state, settings, request = fetch) {
+  const read = (dir, key) => fs.readFileSync(path.join(dir, key), "utf8").trim();
   const cachePath = path.join(state, "tokens.json");
   const cached = fs.existsSync(cachePath) ? JSON.parse(fs.readFileSync(cachePath, "utf8")) : null;
   if (cached?.accessToken && cached.expiresAt > Date.now() + refreshMarginMs) {
     return cached.accessToken;
   }
 
-  const tokenUrl = new URL("/oauth2/tokens", process.env.PAPERCLIP_CODER_URL);
+  const tokenUrl = new URL("/oauth2/tokens", read(settings, "url"));
   if (tokenUrl.protocol !== "https:") throw new Error("Coder OAuth requires HTTPS");
 
-  const refreshToken = cached?.refreshToken ?? read("refresh-token");
+  const refreshToken = cached?.refreshToken ?? read(credentials, "refresh-token");
   const response = await request(tokenUrl, {
     method: "POST",
     body: new URLSearchParams({
       grant_type: "refresh_token",
-      client_id: process.env.PAPERCLIP_CODER_CLIENT_ID,
-      client_secret: read("client-secret"),
+      client_id: read(settings, "client-id"),
+      client_secret: read(credentials, "client-secret"),
       refresh_token: refreshToken,
     }),
     redirect: "error",
@@ -45,7 +45,7 @@ async function accessToken(credentials, state, request = fetch) {
 }
 
 if (require.main === module) {
-  accessToken(process.argv[2], process.argv[3])
+  accessToken(process.argv[2], process.argv[3], process.argv[4])
     .then((token) => process.stdout.write(token))
     .catch((error) => {
       console.error("Coder SSH authorization failed:", error.message);

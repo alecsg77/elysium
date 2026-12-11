@@ -100,6 +100,9 @@ spec:
       - name: coder-ssh-config
         path: /etc/ssh/ssh_config.d
         existingConfigMap: paperclip-coder-ssh
+      - name: coder-settings
+        path: /etc/paperclip/coder
+        existingConfigMap: paperclip-coder-settings
       - name: data
         path: /paperclip
         size: 10Gi
