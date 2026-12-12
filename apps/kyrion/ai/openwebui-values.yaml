@@ -1,9 +1,12 @@
 ingress:
+  enabled: true
   class: tailscale
-  host: chat.${ts_net}
+  host: chat
   tls: true
-sso:
-  github:
-    clientId: Iv23li9lZj5gR8CHTERs
-    clientExistingSecret: openwebui-credentials-env
-    clientExistingSecretKey: GITHUB_CLIENT_SECRET
+# Codex authenticates in the user's Open Terminal device via Tether.
+enableOpenaiApi: false
+extraEnvVars:
+  - name: WEBUI_URL
+    value: https://chat.${ts_net}
+  - name: ENABLE_SIGNUP
+    value: "false"
