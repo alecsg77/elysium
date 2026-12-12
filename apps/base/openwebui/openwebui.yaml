@@ -6,7 +6,7 @@ metadata:
 spec:
   type: default
   interval: 24h
-  url: https://helm.openwebui.com
+  url: https://open-webui.github.io/helm-charts
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -17,6 +17,7 @@ spec:
   chart:
     spec:
       chart: open-webui
+      version: "19.0.0"
       sourceRef:
         kind: HelmRepository
         name: open-webui
@@ -38,22 +39,11 @@ spec:
   values:
     ollama:
       enabled: false
-    ollamaUrls:
-      - http://ollama.ai.svc:11434
-    ingress:
-      enabled: true
-    tika:
-      enabled: true
-    sso:
-      enabled: true
-      enableSignup: true
-      mergeAccountsByEmail: true
-      github:
-        enabled: true
-      trustedHeader:
-        enabled: true
-        emailHeader: Tailscale-User-Login
-        nameHeader: Tailscale-User-Name
-    extraEnvVars:
-      - name: EXTRA_PIP_PACKAGES
-        value: datasets==3.6.0
+    pipelines:
+      enabled: false
+    websocket:
+      manager: ""
+      redis:
+        enabled: false
+    # Codex authenticates in the user's Open Terminal device via Tether.
+    enableOpenaiApi: false

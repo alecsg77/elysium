@@ -8,6 +8,7 @@ resources:
   - ../../base/hermes-agent
   - ../../base/local-ai
   - ../../base/openclaw
+  - ../../base/openwebui
   - ../../base/orca-hub
   - ../../base/paperclip
   - hermes-agent-api-service.yaml
@@ -39,6 +40,13 @@ configMapGenerator:
       - values.yaml=local-ai-values.yaml
     options:
       disableNameSuffixHash: true
+  - name: openwebui-helm-values
+    files:
+      - values.yaml=openwebui-values.yaml
+    options:
+      disableNameSuffixHash: true
+      labels:
+        reconcile.fluxcd.io/watch: Enabled
   - name: paperclip-helm-values
     files:
       - values.yaml=paperclip-values.yaml
