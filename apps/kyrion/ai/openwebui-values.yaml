@@ -3,6 +3,8 @@ ingress:
   class: tailscale
   host: chat
   tls: true
+# Codex authenticates in the user's Open Terminal device via Tether.
+enableOpenaiApi: false
 extraEnvVars:
   - name: WEBUI_URL
     value: https://chat.${ts_net}

@@ -45,5 +45,3 @@ spec:
       manager: ""
       redis:
         enabled: false
-    # Codex authenticates in the user's Open Terminal device via Tether.
-    enableOpenaiApi: false
