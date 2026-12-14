@@ -24,7 +24,26 @@ resources:
   - ../../base/unmonitorr
   - arkham-unmonitorr-sealed-secret.yaml
 
-patches: []
+# The media mount already exposes the application UID/GID. Avoid walking
+# the entire remote library to change ownership on each pod startup.
+patches:
+  - target:
+      group: helm.toolkit.fluxcd.io
+      kind: HelmRelease
+      name: (bazarr|jellyfin|lidarr|plex|radarr|sonarr)
+    patch: |-
+      - op: add
+        path: /spec/postRenderers
+        value:
+          - kustomize:
+              patches:
+                - target:
+                    group: apps
+                    version: v1
+                    kind: Deployment
+                  patch: |-
+                    - op: remove
+                      path: /spec/template/spec/securityContext/fsGroup
 
 configMapGenerator:
   - name: apprise-api-helm-values
