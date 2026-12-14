@@ -72,7 +72,7 @@ read -r crd_version crd_object <<<"$crd_metadata"
 crd_url_object=$(read_single \
   'Fission CRD URL Git object' \
   "$crd_file" \
-  's#^[[:space:]]*- https://github\.com/fission/fission/crds/v1\?ref=([0-9a-f]{40})$#\1#p')
+  's#^[[:space:]]*- https://github\.com/fission/fission/crds/v1\?ref=([0-9a-f]{40})&timeout=3m$#\1#p')
 chart_version=$(read_single \
   'Fission Helm chart version' \
   "$release_file" \
