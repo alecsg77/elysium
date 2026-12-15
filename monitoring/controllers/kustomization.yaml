@@ -6,4 +6,3 @@ resources:
   - headlamp
   - kube-prometheus-stack
   - loki-stack
-  - pushprox

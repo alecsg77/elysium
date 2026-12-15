@@ -143,9 +143,9 @@ OpenTelemetry Collector → Tempo → Grafana
 - **Elasticsearch**: Full-text log indexing for Jaeger
 - Location: `monitoring/controllers/elastic/`
 
-#### Proxy (pushprox)
-- **PushProx**: Prometheus proxy for metrics behind firewalls
-- Location: `monitoring/controllers/pushprox/`
+#### Embedded kube-proxy
+
+K3s exposes kube-proxy metrics on the API server metrics endpoint. The proxy dashboard uses the apiserver job. A separate alert checks for missing rule synchronisation metrics.
 
 ### Storage Backend
 - **Minio**: S3-compatible object storage for Loki and Tempo blocks
@@ -253,7 +253,7 @@ infra-configs       monitoring-configs    (standalone)
 
 ## HelmRepository Inventory
 
-The cluster uses 19 HelmRepository sources for chart distribution:
+The cluster uses 18 HelmRepository sources for chart distribution:
 
 | Repository | Type | URL/OCI Path | Charts Used | Notes |
 |------------|------|--------------|-------------|-------|
@@ -272,7 +272,6 @@ The cluster uses 19 HelmRepository sources for chart distribution:
 | **gha-runner-scale-set** | OCI | oci://ghcr.io/actions/actions-runner-controller-charts | gha-runner-scale-set | ARC runner sets |
 | **capacitor** | OCI | oci://ghcr.io/gimlet-io/capacitor | capacitor | Image update dashboard |
 | **intel** | Standard | https://intel.github.io/helm-charts | intel-device-plugins-operator | GPU device plugin |
-| **rancher-charts** | Standard | https://releases.rancher.com/server-charts/latest | system-upgrade-controller | K3s upgrades |
 | **go-skynet** | Standard | https://go-skynet.github.io/helm-charts | local-ai | Local AI inference |
 | **open-webui** | Standard | https://helm.openwebui.com | open-webui | LLM web interface |
 | **otwld** | Standard | https://otwld.github.io/ollama-helm | ollama | Ollama LLM server |

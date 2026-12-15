@@ -192,24 +192,17 @@ spec:
       service:
         port: 2381
         targetPort: 2381
+    # K3s shares its metrics registry across embedded components.
+    # Keep the dashboards and replace target-only alerts with metric checks.
+    defaultRules:
+      rules:
+        kubeProxy: false
     kubeProxy:
+      jobNameOverride: apiserver
       service:
-        port: 10249
-        targetPort: 10249
-        selector:
-          k8s-app: pushprox-kube-proxy-client
+        enabled: false
       serviceMonitor:
-        proxyUrl: http://pushprox-kube-proxy-proxy.kube-system.svc:8080
-        https: false
-        relabelings:
-          - action: replace
-            sourceLabels:
-              - __meta_kubernetes_pod_ip
-            targetLabel: pod_ip
-          - action: replace
-            sourceLabels:
-              - __meta_kubernetes_pod_node_name
-            targetLabel: instance
+        enabled: false
 
     prometheus-node-exporter:
       hostNetwork: false
