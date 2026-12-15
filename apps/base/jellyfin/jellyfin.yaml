@@ -46,7 +46,7 @@ spec:
         size: "500Mi"
         path: /backups
         subPath: jellyfin
-        existingClaim: pvc-backups-local
+        existingClaim: pvc-backups
     containerPort: 8096
     ingress:
       path: /

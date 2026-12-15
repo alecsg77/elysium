@@ -45,7 +45,7 @@ spec:
         size: "500Mi"
         path: /backups
         subPath: sonarr/backups
-        existingClaim: pvc-backups-local
+        existingClaim: pvc-backups
     containerPort: 8989
     ingress:
       path: /sonarr

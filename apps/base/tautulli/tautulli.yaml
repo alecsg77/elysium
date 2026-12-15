@@ -42,7 +42,7 @@ spec:
         size: "500Mi"
         path: /config/backups
         subPath: tautulli
-        existingClaim: pvc-backups-local
+        existingClaim: pvc-backups
     containerPort: 8181
     ingress:
       path: /tautulli

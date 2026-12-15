@@ -41,7 +41,7 @@ spec:
         size: "500Mi"
         path: /backups
         subPath: bazarr/backups
-        existingClaim: pvc-backups-local
+        existingClaim: pvc-backups
     containerPort: 6767
     ingress:
       path: /bazarr
