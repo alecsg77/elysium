@@ -7,7 +7,6 @@ spec:
   chart:
     spec:
       chart: rancher-pushprox
-      version: "103.0.1"
       sourceRef:
         kind: HelmRepository
         name: rancher-charts
