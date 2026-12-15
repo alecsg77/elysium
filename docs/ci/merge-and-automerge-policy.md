@@ -87,12 +87,19 @@ complete matrix and known limits.
 
 ## Bot update policy
 
-Renovate and Dependabot use PR-based auto-merge and are subject to the same ruleset
-and required-check results. Renovate enables native squash auto-merge for eligible
+Bot PRs are subject to the same ruleset and required checks. Renovate enables native squash auto-merge for eligible
 `custom.regex` updates and Terraform minor or patch updates after `PR Validate Simple /
 validate` and `Flux Bootstrap Guard / guard` pass. Custom-regex major updates, K3s
 controller upgrades, and the grouped Fission platform update are explicit manual
 exceptions.
+
+Renovate owns routine GitHub Actions version updates, keeps their refs pinned to
+commit SHAs, and rebases outstanding PRs when `main` advances. Dependabot's
+version-update limit for this ecosystem is zero. Its security updates have a
+separate limit. Native squash auto-merge covers patch updates to `actions/checkout`
+and `actions/upload-artifact` in the read-only knowledge-base workflow. Other
+Actions updates require review. The immutable Flux Bootstrap Guard workflow is
+excluded from routine updates and follows the break-glass procedure below.
 
 Major upgrades and changes affecting controllers, CRDs, stateful workloads, storage,
 Tailscale, or the GitOps control plane remain outside the automatic R0 category. There
