@@ -1,0 +1,10 @@
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyClass
+metadata:
+  name: cluster-ingress
+spec:
+  # Forwarding cluster traffic to an Ingress precludes the metrics listener.
+  metrics:
+    enable: false
+    serviceMonitor:
+      enable: false

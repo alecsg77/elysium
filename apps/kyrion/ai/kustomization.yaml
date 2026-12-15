@@ -66,3 +66,4 @@ configMapGenerator:
 patches:
   - path: hermes-agent-api-patch.yaml
   - path: orca-hub-patch.yaml
+  - path: paperclip-ingress-patch.yaml
