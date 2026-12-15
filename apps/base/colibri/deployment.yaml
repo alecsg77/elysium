@@ -1,0 +1,110 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: colibri
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: colibri
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: colibri
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: prepare-model
+          image: ghcr.io/alecsg77/elysium/colibri:1.0.0@sha256:3735b3f1af36c54ac38f274a8f1e82e468ffd0b2e21e7b06c2c9efe86f60731e
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              cd /model
+              file=Qwen3-Coder-30B-A3B-Instruct-UD-Q3_K_XL.gguf
+              repo=https://huggingface.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF
+              revision=b17cb02dd882d5b6ab62fc777ad2995f19668350
+              digest=69cd7578d77dffc0b17e34bad9ef998d08ae0e20ccceef21bad4e7eb3d8c553b
+              if ! echo "$digest  $file" | sha256sum --check --status; then
+                curl -fsSL --retry 4 --connect-timeout 30 "$repo/resolve/$revision/$file" -o "$file.part"
+                echo "$digest  $file.part" | sha256sum --check
+                mv "$file.part" "$file"
+              fi
+              python3 /opt/colibri/tools/gguf_link.py /model
+          volumeMounts:
+            - name: model
+              mountPath: /model
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+      containers:
+        - name: colibri
+          image: ghcr.io/alecsg77/elysium/colibri:1.0.0@sha256:3735b3f1af36c54ac38f274a8f1e82e468ffd0b2e21e7b06c2c9efe86f60731e
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          args:
+            - serve
+            - --host
+            - 0.0.0.0
+            - --allowed-host
+            - colibri
+            - --model-id
+            - qwen3-coder-q3
+            - --ctx
+            - "4096"
+            - --ram
+            - "8"
+            - --max-queue
+            - "1"
+          env:
+            - name: COLI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: colibri-api
+                  key: api-key
+            - name: OMP_NUM_THREADS
+              value: "4"
+          ports:
+            - name: http
+              containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: "4"
+              memory: 8Gi
+            limits:
+              cpu: "4"
+              memory: 10Gi
+          volumeMounts:
+            - name: model
+              mountPath: /model
+              readOnly: true
+      volumes:
+        - name: model
+          persistentVolumeClaim:
+            claimName: colibri-model
