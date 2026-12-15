@@ -10,7 +10,6 @@ resources:
   - ../../base/bazarr
   - ../../base/configarr
   - ../../base/flaresolverr
-  - ../../base/jellyfin
   - ../../base/lidarr
   - ../../base/msmtpd
   - ../../base/seerr
@@ -24,7 +23,26 @@ resources:
   - ../../base/unmonitorr
   - arkham-unmonitorr-sealed-secret.yaml
 
-patches: []
+# The media mount already exposes the application UID/GID. Avoid walking
+# the entire remote library to change ownership on each pod startup.
+patches:
+  - target:
+      group: helm.toolkit.fluxcd.io
+      kind: HelmRelease
+      name: (bazarr|lidarr|plex|radarr|sonarr)
+    patch: |-
+      - op: add
+        path: /spec/postRenderers
+        value:
+          - kustomize:
+              patches:
+                - target:
+                    group: apps
+                    version: v1
+                    kind: Deployment
+                  patch: |-
+                    - op: remove
+                      path: /spec/template/spec/securityContext/fsGroup
 
 configMapGenerator:
   - name: apprise-api-helm-values
@@ -45,11 +63,6 @@ configMapGenerator:
   - name: flaresolverr-helm-values
     files:
       - values.yaml=flaresolverr-values.yaml
-    options:
-      disableNameSuffixHash: true
-  - name: jellyfin-helm-values
-    files:
-      - values.yaml=jellyfin-values.yaml
     options:
       disableNameSuffixHash: true
   - name: lidarr-helm-values

@@ -3,6 +3,7 @@ set -eu
 umask 077
 
 credentials=/var/run/paperclip-coder
+settings=/etc/paperclip/coder
 state=/paperclip/.coder-oauth
 
 case "${1:-}" in
@@ -28,7 +29,7 @@ case "${1:-}" in
 esac
 
 mkdir -p "$state"
-CODER_SESSION_TOKEN="$(flock -w 8 "$state/refresh.lock" node /etc/ssh/ssh_config.d/coder-oauth.cjs "$credentials" "$state")"
+CODER_SESSION_TOKEN="$(flock -w 8 "$state/refresh.lock" node /etc/ssh/ssh_config.d/coder-oauth.cjs "$credentials" "$state" "$settings")"
 export CODER_SESSION_TOKEN
-exec /opt/paperclip-coder/coder --url "$PAPERCLIP_CODER_URL" \
+exec /opt/paperclip-coder/coder --url "$(cat "$settings/url")" \
   ssh --stdio --disable-autostart --wait=no "$workspace"

@@ -125,7 +125,7 @@ resource "coder_script" "install-gh-cli" {
   display_name = "Install GitHub CLI"
   icon         = "/icon/terminal.svg"
   script = templatefile("${path.module}/scripts/install-gh-cli.sh.tftpl", {
-    version = "2.106.1" # renovate: datasource=github-releases depName=cli/cli extractVersion=^v(?<version>.+)$
+    version = "2.107.0" # renovate: datasource=github-releases depName=cli/cli extractVersion=^v(?<version>.+)$
   })
   run_on_start       = true
   start_blocks_login = false
@@ -311,7 +311,7 @@ resource "kubernetes_deployment" "main" {
           }
           env {
             name  = "CODER_INNER_IMAGE"
-            value = "codercom/enterprise-node:ubuntu-20261207"
+            value = "codercom/enterprise-node:ubuntu-20261214"
           }
           env {
             name  = "CODER_INNER_USERNAME"
