@@ -37,3 +37,25 @@ spec:
           annotations:
             summary: K3s deployment controller workqueue metrics are missing
             description: Check the shared metrics registry and controller activity.
+        - alert: NodeHostNetworkMetricsMissing
+          expr: >-
+            up{job="node-exporter"} == 1 unless on (instance)
+            node_network_receive_bytes_total{job="node-exporter",device=~"en.*|wl.*"}
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Node Exporter no longer sees host Ethernet or Wi-Fi counters
+            description: Check the host network namespace and predictable interface names.
+    - name: paperclip
+      rules:
+        - alert: PaperclipUnavailable
+          expr: >-
+            absent(kube_deployment_status_replicas_available{namespace="ai",deployment="paperclip"} > 0)
+            or absent(kube_statefulset_status_replicas_ready{namespace="tailscale",statefulset=~"ts-paperclip-.*"} > 0)
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Paperclip or its Tailscale ingress has no ready replica
+            description: Check the application Deployment and the ingress proxy StatefulSet.

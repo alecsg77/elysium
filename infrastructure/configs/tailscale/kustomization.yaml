@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - connector.yaml
+  - cluster-ingress-proxy-class.yaml
   - default-proxy-class.yaml
   - dns.yaml
   - tsidp-egress-proxygroup.yaml

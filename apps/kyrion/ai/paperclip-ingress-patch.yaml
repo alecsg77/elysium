@@ -1,0 +1,15 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: paperclip
+spec:
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Ingress
+              name: paperclip
+            patch: |-
+              - op: add
+                path: /metadata/labels/tailscale.com~1proxy-class
+                value: cluster-ingress
