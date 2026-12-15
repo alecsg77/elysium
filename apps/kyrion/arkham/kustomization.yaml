@@ -10,7 +10,6 @@ resources:
   - ../../base/bazarr
   - ../../base/configarr
   - ../../base/flaresolverr
-  - ../../base/jellyfin
   - ../../base/lidarr
   - ../../base/msmtpd
   - ../../base/seerr
@@ -30,7 +29,7 @@ patches:
   - target:
       group: helm.toolkit.fluxcd.io
       kind: HelmRelease
-      name: (bazarr|jellyfin|lidarr|plex|radarr|sonarr)
+      name: (bazarr|lidarr|plex|radarr|sonarr)
     patch: |-
       - op: add
         path: /spec/postRenderers
@@ -64,11 +63,6 @@ configMapGenerator:
   - name: flaresolverr-helm-values
     files:
       - values.yaml=flaresolverr-values.yaml
-    options:
-      disableNameSuffixHash: true
-  - name: jellyfin-helm-values
-    files:
-      - values.yaml=jellyfin-values.yaml
     options:
       disableNameSuffixHash: true
   - name: lidarr-helm-values
