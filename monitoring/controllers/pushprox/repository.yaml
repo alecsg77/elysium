@@ -4,4 +4,5 @@ metadata:
   name: rancher-charts
 spec:
   interval: 120m0s
-  url: https://charts.rancher.io
+  # The rolling index dropped PushProx. Update this release-v2.13 snapshot and chart pin together.
+  url: https://raw.githubusercontent.com/rancher/charts/8d46ca7c0934885e48cc9ddb237cd8b727e599f2

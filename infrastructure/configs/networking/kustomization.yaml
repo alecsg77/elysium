@@ -16,4 +16,3 @@ configMapGenerator:
       - unbound-53-public.conf
       - tsidp-egress.server
       - ts.net.server
-      - arkham.docker.local.server
