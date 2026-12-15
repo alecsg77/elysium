@@ -25,14 +25,6 @@ spec:
     - kind: Secret
       name: kube-prometheus-stack-values
       valuesKey: control-plane-endpoint
-      targetPath: kubeControllerManager.endpoints[0]
-    - kind: Secret
-      name: kube-prometheus-stack-values
-      valuesKey: control-plane-endpoint
-      targetPath: kubeScheduler.endpoints[0]
-    - kind: Secret
-      name: kube-prometheus-stack-values
-      valuesKey: control-plane-endpoint
       targetPath: kubeEtcd.endpoints[0]
   # https://github.com/prometheus-community/helm-charts/blob/main/charts/kube-prometheus-stack/values.yaml
   values:
@@ -171,32 +163,43 @@ spec:
           cert_key: /etc/grafana/tls/tls.key
           domain: grafana.${PRIVATE_DOMAIN}
           root_url: https://grafana.${PRIVATE_DOMAIN}
+    # Keep kubelet-specific series, probes and cAdvisor. The K3s server
+    # already exports these control-plane families on the apiserver job.
+    kubelet:
+      serviceMonitor:
+        metricRelabelings:
+          - action: drop
+            sourceLabels: [__name__, le]
+            regex: (csi_operations|storage_operation_duration)_seconds_bucket;(0.25|2.5|15|25|120|600)(\.0)?
+          - action: drop
+            sourceLabels: [__name__]
+            regex: (apiserver|kubeproxy|scheduler)_.*
     kubeControllerManager:
-      # Endpoint comes from the cluster-scoped values Secret.
+      jobNameOverride: apiserver
       service:
-        port: 10257
-        targetPort: 10257
+        enabled: false
       serviceMonitor:
-        https: true
-        insecureSkipVerify: true
+        enabled: false
     kubeScheduler:
-      # Endpoint comes from the cluster-scoped values Secret.
+      jobNameOverride: apiserver
       service:
-        port: 10259
-        targetPort: 10259
+        enabled: false
       serviceMonitor:
-        https: true
-        insecureSkipVerify: true
+        enabled: false
     kubeEtcd:
-      # Endpoint comes from the cluster-scoped values Secret.
+      # The dedicated metrics listener is HTTP and requires no token.
       service:
         port: 2381
         targetPort: 2381
+      serviceMonitor:
+        authorization: null
     # K3s shares its metrics registry across embedded components.
     # Keep the dashboards and replace target-only alerts with metric checks.
     defaultRules:
       rules:
         kubeProxy: false
+        kubeControllerManager: false
+        kubeSchedulerAlerting: false
     kubeProxy:
       jobNameOverride: apiserver
       service:
