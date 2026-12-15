@@ -333,7 +333,6 @@ functions/            # Serverless functions
 ### Image Registries
 - **Docker Hub**: Public images (rate-limited)
 - **GitHub Container Registry**: Private images (authenticated)
-- **Custom Registry**: `arkham.docker.local` for local builds
 
 ## Security Model
 
