@@ -13,6 +13,7 @@ so an upstream tag changing in place cannot silently change a release's inputs.
 
 | Image | Version file | Bundled application | Platform |
 | --- | --- | --- | --- |
+| [colibri](colibri/README.md) | [VERSION](colibri/VERSION) | Colibri 2.4.0 | Linux amd64 |
 | [orca-hub](orca-hub/README.md) | [VERSION](orca-hub/VERSION) | Orca Server 1.4.266 | Linux amd64 |
 
 ## Build and publication
