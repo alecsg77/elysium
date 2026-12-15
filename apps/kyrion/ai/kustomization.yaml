@@ -5,12 +5,14 @@ namespace: ai
 
 resources:
   - namespace.yaml
+  - ../../base/colibri
   - ../../base/hermes-agent
   - ../../base/local-ai
   - ../../base/openclaw
   - ../../base/openwebui
   - ../../base/orca-hub
   - ../../base/paperclip
+  - colibri-api-sealed-secret.yaml
   - hermes-agent-api-service.yaml
   - hermes-agent-ingress.yaml
   - hermes-agent-network-policy.yaml
