@@ -72,9 +72,6 @@ kind: PersistentVolumeClaim
 metadata:
   name: pvc-backups
   namespace: arkham
-  annotations:
-    # Preserve Arkham data if a source inventory entry is removed accidentally.
-    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   accessModes:
     - ReadWriteOnce
