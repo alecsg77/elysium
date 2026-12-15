@@ -10,7 +10,7 @@ Git remains the source of truth for image policy, charts, storage, networking, c
 
 The Gitless adapter is active for these workloads:
 
-- `arkham`: bazarr, configarr, flaresolverr, jellyfin, lidarr, msmtpd, pihole, plex, prowlarr, qbittorrent, radarr, sonarr, unmonitorr.
+- `arkham`: bazarr, configarr, flaresolverr, lidarr, msmtpd, pihole, plex, prowlarr, qbittorrent, radarr, sonarr, unmonitorr.
 - `ai`: openclaw.
 - `error-pages`: error-pages.
 - `n8n`: n8n.
