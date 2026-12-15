@@ -18,3 +18,57 @@ spec:
           annotations:
             summary: Fewer than two Unbound replicas are available
             description: Check the deployment, readiness probes and kube-state-metrics before routing DNS traffic.
+        - alert: CoreDNSMonitoringUnavailable
+          expr: >-
+            absent(coredns_dns_requests_total{job="coredns"})
+            or absent(kube_service_info{namespace="kube-system",service="unbound",cluster_ip!=""})
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: DNS forwarding checks lack CoreDNS or Unbound service metrics
+            description: Check CoreDNS scraping, kube-state-metrics and the Unbound Service.
+        - alert: CoreDNSUnboundForwardingSilent
+          expr: >-
+            (
+              sum by (pod) (increase(coredns_dns_requests_total{job="coredns"}[10m])) > 100
+              and on (pod) up{job="coredns"} == 1
+            )
+            unless on (pod)
+            (
+              sum by (pod) (
+                increase(coredns_proxy_request_duration_seconds_count{
+                  job="coredns",proxy_name="forward",rcode="NOERROR"
+                }[10m])
+                and on (to)
+                label_replace(
+                  kube_service_info{namespace="kube-system",service="unbound"},
+                  "to", "$1:53", "cluster_ip", "(.+)"
+                )
+              ) > 0
+            )
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Active CoreDNS pod {{ $labels.pod }} has no successful forwards to Unbound
+            description: >-
+              Check service links, endpoints and the actual upstream after a restart.
+              Private or cached traffic alone can also trigger this warning.
+        - alert: CoreDNSResolutionFailures
+          expr: >-
+            (
+              sum by (pod) (increase(coredns_dns_responses_total{job="coredns",rcode=~"SERVFAIL|REFUSED"}[5m]))
+              / sum by (pod) (increase(coredns_dns_responses_total{job="coredns"}[5m]))
+              > 0.01
+            )
+            and on (pod)
+            sum by (pod) (increase(coredns_dns_responses_total{job="coredns",rcode=~"SERVFAIL|REFUSED"}[5m])) >= 5
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: CoreDNS pod {{ $labels.pod }} has elevated DNS failures
+            description: >-
+              At least five requests failed and the error rate exceeded 1% in five minutes.
+              Check upstream errors, timeouts and private zones.
