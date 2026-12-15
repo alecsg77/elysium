@@ -1,5 +1,0 @@
-# K3s imports overrides before the default forward to /etc/resolv.conf.
-# Keep public lookups independent of node DNS and tailnet filtering.
-forward . tls://8.8.8.8 tls://8.8.4.4 {
-    tls_servername dns.google
-}

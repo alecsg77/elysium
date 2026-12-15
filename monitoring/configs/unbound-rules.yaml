@@ -1,0 +1,20 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: unbound
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: unbound
+      rules:
+        - alert: UnboundReplicasUnavailable
+          expr: >-
+            kube_deployment_status_replicas_available{namespace="kube-system",deployment="unbound"} < 2
+            or absent(kube_deployment_status_replicas_available{namespace="kube-system",deployment="unbound"})
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Fewer than two Unbound replicas are available
+            description: Check the deployment, readiness probes and kube-state-metrics before routing DNS traffic.
