@@ -1,0 +1,21 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: k3s-components
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: k3s-components
+      rules:
+        - alert: K3sProxyMetricsMissing
+          expr: >-
+            absent(up{job="apiserver"})
+            or (up{job="apiserver"} unless on (instance)
+            kubeproxy_sync_proxy_rules_last_timestamp_seconds{job="apiserver"})
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: K3s proxy metrics are missing from the API server scrape
+            description: Check API server scraping and the embedded kube-proxy on each server.
