@@ -72,13 +72,18 @@ kind: PersistentVolumeClaim
 metadata:
   name: pvc-backups
   namespace: arkham
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+    # Temporary replacement of the immutable binding during maintenance.
+    kustomize.toolkit.fluxcd.io/force: enabled
 spec:
   accessModes:
     - ReadWriteOnce
   resources:
     requests:
       storage: 10Gi
-  storageClassName: local-path
+  storageClassName: local-storage
+  volumeName: pv-arkham-backups
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
