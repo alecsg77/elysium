@@ -74,8 +74,6 @@ metadata:
   namespace: arkham
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
-    # Temporary replacement of the immutable binding during maintenance.
-    kustomize.toolkit.fluxcd.io/force: enabled
 spec:
   accessModes:
     - ReadWriteOnce
