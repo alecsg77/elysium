@@ -45,7 +45,7 @@ spec:
         size: "500Mi"
         path: /backups
         subPath: radarr/backups
-        existingClaim: pvc-backups
+        existingClaim: pvc-backups-local
     containerPort: 7878
     ingress:
       path: /radarr

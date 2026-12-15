@@ -99,3 +99,20 @@ spec:
       storage: 10Gi
   storageClassName: local-storage
   volumeName: pv-arkham-plex-logs
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-backups-local
+  namespace: arkham
+  annotations:
+    # Preserve Arkham data if a source inventory entry is removed accidentally.
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+  storageClassName: local-storage
+  volumeName: pv-arkham-backups

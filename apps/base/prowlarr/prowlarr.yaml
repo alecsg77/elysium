@@ -37,7 +37,7 @@ spec:
         size: "500Mi"
         path: /backups
         subPath: prowlarr/backups
-        existingClaim: pvc-backups
+        existingClaim: pvc-backups-local
     containerPort: 9696
     ingress:
       path: /prowlarr

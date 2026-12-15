@@ -45,7 +45,7 @@ spec:
         size: "500Mi"
         path: /backups
         subPath: plex
-        existingClaim: pvc-backups
+        existingClaim: pvc-backups-local
     containerPort: 32400
     probe:
       enabled: true
