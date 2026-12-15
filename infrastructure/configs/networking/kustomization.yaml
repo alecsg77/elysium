@@ -12,6 +12,8 @@ configMapGenerator:
     options:
       disableNameSuffixHash: true
     files:
+      - public-dns.override
+      - unbound-53-public.conf
       - tsidp-egress.server
       - ts.net.server
       - arkham.docker.local.server
