@@ -1,0 +1,3 @@
+# A CoreDNS pod started before the Service has no service links.
+# An unmatched glob keeps K3s forwarding available during bootstrap.
+import /etc/coredns/custom/unbound-{$UNBOUND_SERVICE_PORT}-*.conf
