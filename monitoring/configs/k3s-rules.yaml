@@ -19,3 +19,21 @@ spec:
           annotations:
             summary: K3s proxy metrics are missing from the API server scrape
             description: Check API server scraping and the embedded kube-proxy on each server.
+        - alert: K3sSchedulerMetricsMissing
+          expr: >-
+            absent(scheduler_scheduling_attempt_duration_seconds_count{job="apiserver"})
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: K3s scheduler metrics are missing
+            description: Check scheduling activity and API server metrics collection.
+        - alert: K3sControllerMetricsMissing
+          expr: >-
+            absent(workqueue_depth{job="apiserver",name="deployment"})
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: K3s deployment controller workqueue metrics are missing
+            description: Check the shared metrics registry and controller activity.
