@@ -85,7 +85,8 @@ spec:
             description: Check the DNS probe pod, PodMonitor, network policy and Prometheus targets.
         - alert: CoreDNSMultipleDomainsFailing
           expr: >-
-            count(max by (dns_check) (probe_success{dns_check=~"example[.]org|cloudflare[.]com|github[.]com"}) == 0) >= 2
+            count(max by (dns_check) (probe_success{dns_check=~"example[.]org|cloudflare[.]com|github[.]com"}) == 0)
+            >= 2
           for: 2m
           labels:
             severity: critical
