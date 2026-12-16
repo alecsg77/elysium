@@ -66,9 +66,29 @@ spec:
             sum by (pod) (increase(coredns_dns_responses_total{job="coredns",rcode=~"SERVFAIL|REFUSED"}[5m])) >= 5
           for: 2m
           labels:
-            severity: critical
+            severity: warning
           annotations:
             summary: CoreDNS pod {{ $labels.pod }} has elevated DNS failures
             description: >-
-              At least five requests failed and the error rate exceeded 1% in five minutes.
-              Check upstream errors, timeouts and private zones.
+              Estimated errors reached five and exceeded 1% in five minutes.
+              Compare DNS checks and group CoreDNS errors by name before assuming an outage.
+        # Missing scrapes must not count as negative DNS answers.
+        - alert: CoreDNSChecksMissing
+          expr: >-
+            (count(max by (dns_check) (probe_success{dns_check=~"example[.]org|cloudflare[.]com|github[.]com"}))
+            or vector(0)) < 3
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: DNS availability checks are incomplete
+            description: Check the DNS probe pod, PodMonitor, network policy and Prometheus targets.
+        - alert: CoreDNSMultipleDomainsFailing
+          expr: >-
+            count(max by (dns_check) (probe_success{dns_check=~"example[.]org|cloudflare[.]com|github[.]com"}) == 0) >= 2
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: CoreDNS checks failed for multiple independent domains
+            description: Check CoreDNS, Unbound and external DNS from a second pod.

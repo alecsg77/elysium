@@ -28,3 +28,25 @@ when the Service has no ready endpoints.
 Revert the forwarding change in Git and reconcile infrastructure configs.
 Check that CoreDNS reloads and the node resolvers respond before removing
 Unbound. Keep all existing private zone configuration intact.
+
+## Interpreting DNS alerts
+
+- CoreDNSResolutionFailures is a warning. The five-minute estimate from
+  increase() can exceed the raw counter delta. Group the CoreDNS error logs
+  by name, type and upstream to identify concentrated retries. Do not retry
+  a known failing name in every monitoring cycle.
+- CoreDNSMultipleDomainsFailing is critical when at least two of the three
+  independent public A lookups fail for two minutes. These queries run once
+  per minute through the cluster DNS service. They exercise the resolver path
+  including its cache. They do not prove every upstream or private zone is healthy.
+  Confirm from a second workload before attributing a failure to Unbound.
+- CoreDNSChecksMissing warns after five minutes of incomplete probe data.
+  Inspect the dns-checks pod, its PodMonitor and Prometheus scrape errors.
+  A missing probe is not a DNS failure. The exporter only accepts scrapes
+  from Prometheus pods in its namespace and needs egress to CoreDNS on port 53.
+
+Use the following PromQL to compare the latest result for each name (1 is success).
+
+```promql
+max by (dns_check) (probe_success{dns_check!=""})
+```
