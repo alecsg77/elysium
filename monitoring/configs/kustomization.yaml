@@ -4,6 +4,7 @@ namespace: monitoring
 resources:
   - k3s-rules.yaml
   - unbound-rules.yaml
+  - dns-checks
   - podmonitor.yaml
   - grafana-mcp-monitor.yaml
   - flux-safety-rules.yaml

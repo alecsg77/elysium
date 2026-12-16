@@ -1,0 +1,31 @@
+modules:
+  example:
+    prober: dns
+    timeout: 7s
+    dns:
+      preferred_ip_protocol: ip4
+      query_name: "example.org."
+      query_type: A
+      valid_rcodes: [NOERROR]
+      validate_answer_rrs:
+        fail_if_none_matches_regexp: ['[[:space:]]A[[:space:]]+[0-9]+[.]']
+  cloudflare:
+    prober: dns
+    timeout: 7s
+    dns:
+      preferred_ip_protocol: ip4
+      query_name: "cloudflare.com."
+      query_type: A
+      valid_rcodes: [NOERROR]
+      validate_answer_rrs:
+        fail_if_none_matches_regexp: ['[[:space:]]A[[:space:]]+[0-9]+[.]']
+  github:
+    prober: dns
+    timeout: 7s
+    dns:
+      preferred_ip_protocol: ip4
+      query_name: "github.com."
+      query_type: A
+      valid_rcodes: [NOERROR]
+      validate_answer_rrs:
+        fail_if_none_matches_regexp: ['[[:space:]]A[[:space:]]+[0-9]+[.]']

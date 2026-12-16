@@ -1,0 +1,53 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: dns-checks
+  labels:
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dns-checks
+  podMetricsEndpoints:
+    - port: http
+      path: /probe
+      interval: 60s
+      scrapeTimeout: 10s
+      params:
+        target: ["kube-dns.kube-system.svc.cluster.local:53"]
+        module: [example]
+      relabelings:
+        - targetLabel: dns_check
+          replacement: example.org
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          regex: probe_success|probe_duration_seconds
+          action: keep
+    - port: http
+      path: /probe
+      interval: 60s
+      scrapeTimeout: 10s
+      params:
+        target: ["kube-dns.kube-system.svc.cluster.local:53"]
+        module: [cloudflare]
+      relabelings:
+        - targetLabel: dns_check
+          replacement: cloudflare.com
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          regex: probe_success|probe_duration_seconds
+          action: keep
+    - port: http
+      path: /probe
+      interval: 60s
+      scrapeTimeout: 10s
+      params:
+        target: ["kube-dns.kube-system.svc.cluster.local:53"]
+        module: [github]
+      relabelings:
+        - targetLabel: dns_check
+          replacement: github.com
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          regex: probe_success|probe_duration_seconds
+          action: keep
