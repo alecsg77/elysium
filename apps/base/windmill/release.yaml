@@ -1,0 +1,84 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: windmill
+spec:
+  releaseName: windmill
+  interval: 12h
+  timeout: 15m
+  chart:
+    spec:
+      chart: windmill
+      version: "4.0.373"
+      sourceRef:
+        kind: HelmRepository
+        name: windmill
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: windmill-helm-values
+      optional: true
+  values:
+    ingress:
+      enabled: false
+    serviceAccount:
+      automountServiceAccountToken: false
+    postgresql:
+      persistence:
+        enabled: true
+        size: 5Gi
+    windmill:
+      tag: "1.915.1"
+      databaseUrlSecretName: windmill-db
+      appReplicas: 1
+      extraReplicas: 0
+      multiplayerReplicas: 0
+      workerGroups:
+        - name: default
+          replicas: 1
+          privileged: false
+          isolationSecurity: userNamespaces
+          automountServiceAccountToken: false
+          terminationGracePeriodSeconds: 60
+          # A single worker handles both standard and native queues.
+          extraEnv:
+            - name: WORKER_TAGS
+              value: "python3,bash,bun,go,dependency,flow,hub,other,\
+                powershell,rust,ansible,csharp,java,nu,ruby,duckdb,dbt,\
+                nativets,bunnative,postgresql,mysql,mssql,graphql,snowflake,bigquery,oracledb"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 2Gi
+  # The bundled PostgreSQL template only accepts a literal password.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: StatefulSet
+              name: windmill-postgresql
+            patch: |
+              apiVersion: apps/v1
+              kind: StatefulSet
+              metadata:
+                name: windmill-postgresql
+              spec:
+                template:
+                  spec:
+                    automountServiceAccountToken: false
+                    containers:
+                      - name: postgres
+                        env:
+                          - name: POSTGRES_PASSWORD
+                            value: null
+                            valueFrom:
+                              secretKeyRef:
+                                name: windmill-db
+                                key: password
