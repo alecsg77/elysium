@@ -8,3 +8,4 @@ resources:
   - ./arkham
   - ./fission
   - ./ai
+  - ./windmill
