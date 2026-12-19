@@ -1,3 +1,13 @@
+# Without explicit requests Kubernetes reserves the full 2 GiB limit per pod.
+postgresql:
+  resources:
+    requests:
+      memory: 256Mi
+
 windmill:
   baseProtocol: https
   baseDomain: windmill.${ts_net}
+  app:
+    resources:
+      requests:
+        memory: 256Mi
