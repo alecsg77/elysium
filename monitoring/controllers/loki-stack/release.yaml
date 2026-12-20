@@ -86,7 +86,7 @@ spec:
           memory: 384Mi
         limits:
           cpu: 1
-          memory: 768Mi
+          memory: 1536Mi
     # Ensure the gateway can roll on a single-node cluster by allowing co-location
     # and avoiding surge/unavailable deadlocks with required anti-affinity.
     gateway:
