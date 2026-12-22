@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: rclone-metrics
+  labels:
+    app.kubernetes.io/name: rclone-metrics
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/instance: kube-prometheus-stack
+    app.kubernetes.io/name: prometheus-node-exporter
+  ports:
+    - name: rclone-metrics
+      port: 9274
+      targetPort: rclone-metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: rclone-metrics
+  labels:
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rclone-metrics
+  endpoints:
+    - port: rclone-metrics
+      scheme: https
+      path: /metrics
+      interval: 60s
+      scrapeTimeout: 10s
+      tlsConfig:
+        serverName: node-exporter.${PRIVATE_DOMAIN}
+      bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: instance
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          regex: 'rclone_.*'
+          action: keep
