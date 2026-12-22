@@ -220,6 +220,35 @@ spec:
       extraArgs:
         - --collector.netdev.device-exclude=^veth.*
         - --collector.netclass.ignored-devices=^veth.*
+      # Reuse the node scrape identity and TLS certificate. The upstream
+      # exposes only native metrics. Its availability must not gate node readiness.
+      sidecars:
+        - name: rclone-metrics-proxy
+          image: quay.io/brancz/kube-rbac-proxy:v0.23.1
+          args:
+            - --secure-listen-address=:9274
+            - --upstream=http://127.0.0.1:9273/
+            - --allow-paths=/metrics
+            - --config-file=/etc/kube-rbac-proxy-config/config-file.yaml
+            - --tls-cert-file=/tls/private/tls.crt
+            - --tls-private-key-file=/tls/private/tls.key
+          ports:
+            - name: rclone-metrics
+              containerPort: 9274
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: kube-rbac-proxy-config
+              mountPath: /etc/kube-rbac-proxy-config
+              readOnly: true
+            - name: prometheus-node-exporter-tls
+              mountPath: /tls/private
+              readOnly: true
       # Bind the exporter to loopback and authenticate external scrapes.
       kubeRBACProxy:
         enabled: true

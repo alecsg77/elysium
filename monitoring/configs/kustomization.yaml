@@ -6,6 +6,7 @@ resources:
   - unbound-rules.yaml
   - dns-checks
   - podmonitor.yaml
+  - rclone-monitor.yaml
   - grafana-mcp-monitor.yaml
   - flux-safety-rules.yaml
   - resourceset-image-automation-rules.yaml
@@ -20,5 +21,13 @@ configMapGenerator:
       labels:
         grafana_dashboard: "1"
         app.kubernetes.io/part-of: flux
+        app.kubernetes.io/component: monitoring
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+  - name: storage-grafana-dashboards
+    files:
+      - dashboards/rclone.json
+    options:
+      labels:
+        grafana_dashboard: "1"
         app.kubernetes.io/component: monitoring
         kustomize.toolkit.fluxcd.io/substitute: disabled
