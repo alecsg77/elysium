@@ -49,7 +49,8 @@ jobs:
               prefixes.some((prefix) => filename.startsWith(prefix)));
             core.setOutput('gitops', hasPrefix(
               'apps/', 'clusters/', 'infrastructure/', 'monitoring/', '.github/schemas/'));
-            core.setOutput('charts', hasPrefix('charts/'));
+            core.setOutput('charts', hasPrefix('charts/', 'scripts/ci/check-chart-versions.py',
+              'tests/ci/test-chart-versions.py') || files.some(f => f.previous_filename?.startsWith('charts/')));
             core.setOutput('coder', hasPrefix('coder/templates/'));
             core.setOutput('images', hasPrefix('images/', '.github/workflows/build-images.yml',
               'scripts/ci/plan-image-builds.py', 'scripts/ci/check-image-tag.sh',
@@ -67,7 +68,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y yamllint
+          sudo apt-get install -y yamllint python3-yaml python3-semver
 
       - name: Lint YAML
         run: yamllint .
@@ -196,6 +197,14 @@ jobs:
         run: |
           bash tests/ci/test-verify-fission-version-alignment.sh
           bash scripts/ci/verify-fission-version-alignment.sh
+
+      - name: Require version increases for changed local charts
+        if: steps.changes.outputs.charts == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          /usr/bin/python3 tests/ci/test-chart-versions.py
+          /usr/bin/python3 scripts/ci/check-chart-versions.py "$BASE_SHA"
 
       - name: Lint local charts
         if: steps.changes.outputs.charts == 'true'
