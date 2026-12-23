@@ -7,7 +7,7 @@ spec:
   chart:
     spec:
       chart: ./charts/cron-job
-      reconcileStrategy: Revision
+      reconcileStrategy: ChartVersion
       sourceRef:
         kind: GitRepository
         name: flux-system
