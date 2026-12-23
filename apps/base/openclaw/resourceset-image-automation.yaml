@@ -12,7 +12,7 @@ spec:
   # The adapter emits exactly one validated stable input. Do not supply defaults:
   # an unavailable or incomplete adapter response must not advance the image.
   type: ExternalService
-  url: http://router.fission.svc.cluster.local/openclaw/release
+  url: http://openclaw-promotion.default.svc/release
   insecure: true
   filter:
     limit: 1
@@ -28,11 +28,10 @@ metadata:
     app.kubernetes.io/component: image-automation
     app.kubernetes.io/part-of: openclaw
 spec:
-  # Hold the deployed digest during state recovery.
-  inputs:
-    - repository: ghcr.io/openclaw/openclaw
-      tag: "2026.12.18"
-      digest: sha256:8a6713e6a364ef4d624b4847e53839b2f637b93f07410e8aaae81feff6d8b8fb
+  inputsFrom:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSetInputProvider
+      name: openclaw-image
   wait: true
   commonMetadata:
     labels:

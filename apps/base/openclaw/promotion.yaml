@@ -1,0 +1,90 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: openclaw-promotion
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: openclaw-promotion
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["openclaw"]
+    verbs: ["get"]
+  - apiGroups: ["helm.toolkit.fluxcd.io"]
+    resources: ["helmreleases"]
+    resourceNames: ["openclaw"]
+    verbs: ["get"]
+  - apiGroups: ["k8up.io"]
+    resources: ["backups", "snapshots"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: openclaw-promotion
+subjects:
+  - kind: ServiceAccount
+    name: openclaw-promotion
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: openclaw-promotion
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: openclaw-promotion
+spec:
+  selector:
+    app: openclaw-promotion
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openclaw-promotion
+spec:
+  selector:
+    matchLabels:
+      app: openclaw-promotion
+  template:
+    metadata:
+      labels:
+        app: openclaw-promotion
+    spec:
+      serviceAccountName: openclaw-promotion
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: promotion
+          image: python:3.13-alpine
+          command: ["python", "-B", "/app/promotion.py"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 24Mi
+            limits:
+              memory: 96Mi
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+          volumeMounts:
+            - name: code
+              mountPath: /app
+              readOnly: true
+      volumes:
+        - name: code
+          configMap:
+            name: openclaw-promotion
