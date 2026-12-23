@@ -78,6 +78,21 @@ and [Backup, Restore, and Out-of-Band Recovery](../runbooks/backup-and-restore.m
 - **Explicit allow**: Only required communication paths
 - **Private ingress**: Use Tailscale for internal services
 
+## Review workload access
+
+- Trace the Pod's service account through each binding to its effective verbs,
+  resources and scope. Check whether the workload needs an API token at all.
+  Give particular attention to wildcard permissions and access to Secrets.
+- Trace each credential from its encrypted source to the consuming container.
+  Check the final namespace, key and mount or environment reference. Keep values
+  out of rendered examples, debug logs and issue reports.
+- For a new listener, follow the path from ingress through the Service to the
+  container. Check the intended audience, authentication, TLS termination and
+  any required network policy exceptions.
+- For elevated privileges or host mounts, document the capability the workload
+  needs and the impact if it is compromised. Distinguish required access from
+  optional hardening in the review.
+
 ## Related Documentation
 
 - [Cluster Architecture](/docs/architecture/cluster-architecture.md)

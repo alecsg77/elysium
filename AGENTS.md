@@ -78,6 +78,12 @@ This repo has no application build/test suite — "validation" means rendering m
 - For portability, prefer reusable guidance in `/docs`, `AGENTS.md`, `CLAUDE.md`, and plain markdown `SKILL.md` bodies.
 - Treat `.agents/skills/<name>/SKILL.md` as reusable workflow references even if your host does not natively support skills.
 
+When adding a shared workflow, give the skill a short name and a description
+that explains when to use it. Keep the procedure readable as plain Markdown,
+link to the authoritative runbook, and describe expected evidence and stopping
+conditions. Identify required access separately from optional tools. Check
+that a reader can follow the links without a specific client or plugin.
+
 ## Primary Workflows
 - Deploy application: `.agents/skills/deploy-application/SKILL.md`
 - Manage sealed secrets: `.agents/skills/manage-sealed-secrets/SKILL.md`
@@ -86,6 +92,7 @@ This repo has no application build/test suite — "validation" means rendering m
 - Plan GitOps work: `.agents/skills/gitops-implementation-planning/SKILL.md`
 - Search historical incidents: `.agents/skills/knowledge-base-search/SKILL.md`
 - Troubleshoot Flux and Kubernetes issues: `.agents/skills/troubleshoot-flux/SKILL.md`
+- Coordinate issue resolution and verify recovery: `.agents/skills/resolve-issue/SKILL.md`
 - Author GitHub Actions workflows: `.agents/skills/github-actions-workflow-authoring/SKILL.md`
 - Create/update Coder workspace templates: `.agents/skills/coder-templates/SKILL.md`
 
@@ -108,7 +115,7 @@ This repo has no application build/test suite — "validation" means rendering m
 ## Commit and Pull Request Guidelines
 - Before committing, run the render/lint commands in "Essential Commands" for anything you touched (at minimum `kustomize build` on the affected app/overlay, plus `yamllint` on changed YAML).
 - Commit messages follow **Conventional Commits**: `type(scope): summary` (e.g. `fix(monitoring): expose Grafana Service on port 443`, `feat(external-dns): add ExternalDNS for private domain`). Common types in this repo: `feat`, `fix`, `chore`, `docs`, `build`. Scope is usually the app/component directory name.
-- There is no PR template; describe **what changed and why**, list the validation commands you ran, and call out any secret rotation or dependency-ordering implications (controllers before workloads).
+- Use `.github/pull_request_template.md` to describe **what changed and why**, list the validation commands you ran, and call out any secret rotation or dependency-ordering implications (controllers before workloads).
 - Never include plaintext secret values in commit messages or PR descriptions.
 
 ## Key References
