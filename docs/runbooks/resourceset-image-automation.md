@@ -25,9 +25,30 @@ SearXNG also has an extraction-based legacy manifest, but its base is not select
 
 ## OpenClaw adapter-backed selection
 
-OpenClaw is intentionally an exception to direct OCI tag discovery. `ResourceSetInputProvider/openclaw-image` is an `ExternalService` that calls the Fission router at `http://router.fission.svc.cluster.local/openclaw/release`. Plain HTTP is allowed only for this in-cluster Service path (`insecure: true`); the Fission trigger itself is the exact `GET /openclaw/release` route.
+Every 24 hours Flux calls the read-only `openclaw-promotion` Service.
+Its namespace-scoped account can read the OpenClaw Deployment and HelmRelease
+and list K8up Backups and Snapshots. It has no write access. For initial
+installation or recovery, use a static ResourceSet input until the workload
+exists and is healthy.
 
-The adapter source is `functions/nodejs/openclaw-release-adapter.js`. On each 24-hour provider reconciliation it returns at most one `inputs` element (`id: openclaw-stable`) and validates all three image fields before returning HTTP 200:
+- Both controllers must have observed their current generation. Helm must be
+  Ready and the single updated gateway replica must be available.
+- Return the deployed digest for seven days after rollout completion and
+  for ten minutes after availability returns. A configuration rollout can
+  therefore delay the next promotion.
+- Query the Fission adapter for the latest stable candidate. Keep the current
+  digest on equal or older versions, including republished tags. A newer stable
+  GitHub release must have been published for at least 72 hours. Frequent
+  releases can extend the wait because only the latest version is considered.
+- Before a change, require a successful latest scheduled backup started within
+  eight hours (six-hour schedule plus two hours of margin) and a corresponding
+  snapshot of the home PVC. This check does not replace restore drills.
+- Missing evidence, failed health checks or upstream errors return HTTP 503.
+  Investigate the provider and promotion logs before retrying. Never bypass
+  a failed migration with an automatic image downgrade.
+
+The internal Fission route `GET /openclaw/release` supplies the candidate.
+The adapter in `functions/nodejs/openclaw-release-adapter.js` validates three fields.
 
 - `repository` is the fixed `ghcr.io/openclaw/openclaw` repository.
 - `tag` is the npm `openclaw` latest version after it matches GitHub's `/releases/latest` redirect. GitHub's required leading `v` is removed **only** for comparison and the emitted tag; no other tag rewriting is allowed.
@@ -36,6 +57,8 @@ The adapter source is `functions/nodejs/openclaw-release-adapter.js`. On each 24
 The adapter fails with HTTP 502 rather than emitting a partial or mismatched input when either public-source crosscheck, stable-version validation, or manifest-digest validation fails. The provider intentionally has no `defaultValues`, so a failed adapter response cannot synthesize an image. Its `limit: 1` preserves the one validated response; the ResourceSet maps its `repository`, normalized stable `tag`, and complete `digest` into `ConfigMap/openclaw-image-auto`'s `values.yaml`. The existing OpenClaw HelmRelease remains the sole workload owner and consumer.
 
 ### OpenClaw retained-state activation
+
+Keep `fsGroupChangePolicy: OnRootMismatch` and the sticky, setgid volume root together. The init container repairs private client permissions after any recursive ownership change.
 
 Keep the official image entrypoint and default command. An explicit empty
 `container.command: []` clears a legacy live override that Helm can retain when
@@ -70,12 +93,12 @@ state recovery as well as an image pin; do not roll back only the image.
 
 Each migrated workload has `resourceset-image-automation.yaml` next to its current manifest:
 
-1. `ResourceSetInputProvider/<workload>-image` obtains a permitted image input at `fluxcd.controlplane.io/reconcileEvery`, normally from OCI and, for OpenClaw, from its Fission `ExternalService` adapter.
+1. `ResourceSetInputProvider/<workload>-image` obtains a permitted image input at `fluxcd.controlplane.io/reconcileEvery`, normally from OCI and, for OpenClaw, from its promotion Service.
 2. Its provider-specific selection emits one permitted tag (`limit: 1`) and immutable SHA256 digest.
 3. `ResourceSet/<workload>-image` generates `ConfigMap/<workload>-image-auto` with repository/tag/digest keys; Helm adapters also include a `values.yaml` key.
 4. The ConfigMap label `reconcile.fluxcd.io/watch: Enabled` triggers the consuming HelmRelease or Kustomization to reconcile promptly.
 
-For Helm workloads, the generated `values.yaml` is appended to `spec.valuesFrom`; the local `onechart` preserves the `repository:tag@digest` image form. n8n and OpenClaw use `postBuild.substituteFrom` with only valid substitution-variable keys; OpenClaw updates both its gateway and init-container image from the same digest-pinned value.
+For Helm workloads, the generated `values.yaml` is appended to `spec.valuesFrom`; the local `onechart` preserves the `repository:tag@digest` image form. n8n uses `postBuild.substituteFrom` with only valid substitution-variable keys; OpenClaw updates both its gateway and init-container image from the same digest-pinned value.
 
 ## Normal operations
 
@@ -98,7 +121,8 @@ kubectl -n ai get resourceset openclaw-image
 kubectl -n ai get configmap openclaw-image-auto \
   -o jsonpath='{.data.values\.yaml}{"\n"}'
 kubectl -n ai get helmrelease openclaw
-kubectl -n ai get deployment openclaw
+kubectl -n ai get deployment openclaw openclaw-promotion
+kubectl -n ai logs deployment/openclaw-promotion --tail=10
 kubectl -n default get httptrigger openclaw-release-adapter
 ```
 
