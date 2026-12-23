@@ -3,17 +3,6 @@ version: 1.2.8
 registration:
   socialLogins: ["google", "github"]
 
-mcpServers:
-  copilot:
-    type: streamable-http
-    url: https://api.githubcopilot.com/mcp/
-    headers:
-      Authorization: "Bearer {{GITHUB_PERSONAL_ACCESS_TOKEN}}"
-    customUserVars:
-      GITHUB_PERSONAL_ACCESS_TOKEN:
-        title: "GitHub Token"
-        description: "GitHub Personal Access Token"
-
 endpoints:
   azureOpenAI:
     titleModel: "gpt-4o-mini"

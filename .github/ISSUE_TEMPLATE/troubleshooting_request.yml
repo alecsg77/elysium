@@ -10,14 +10,8 @@ body:
         
         Use this template to request help investigating an issue when the root cause is unclear.
         
-        **Workflow**:
-        1. Submit this request with symptom details
-        2. Use GitHub Copilot Chat to analyze and diagnose (primary hosted workflow)
-        3. Agent will create child bug issues for identified root causes
-        4. Review and approve resolution plans
-        5. GitHub Coding Agent implements fixes
-
-        For local agents such as Claude Code, start from `AGENTS.md` and `.github/skills/troubleshoot-flux/SKILL.md`.
+        Include symptoms, impact, and sanitized evidence. Follow the investigation in the issue
+        and link any pull request that addresses the cause. See `docs/troubleshooting/web-troubleshooting.md`.
 
   - type: markdown
     attributes:
@@ -139,7 +133,6 @@ body:
       description: Any sanitized error messages you've observed?
       placeholder: |
         Paste relevant error messages here.
-        Don't worry if incomplete - diagnostics will gather full details.
       render: shell
     validations:
       required: false
@@ -178,7 +171,7 @@ body:
     id: security_review
     attributes:
       label: Security Review
-      description: Confirm diagnostics are sanitized before maintainers run automation.
+      description: Confirm diagnostics are sanitized before sharing them.
       options:
         - label: I removed or redacted secrets, tokens, hostnames, and sensitive file paths from everything shared here
           required: true

@@ -17,14 +17,22 @@ description: 'Review Kubernetes manifests, HelmRelease values, Flux resources, a
 5. Kustomize overlay hygiene and environment separation.
 6. Missing validation or testing steps.
 
-## Output Rules
-- Findings first, ordered by severity.
-- Focus on bugs, risks, regressions, and missing validation.
-- Keep summaries short and secondary.
+## Review evidence
+
+Use the [validation guide](../../../docs/standards/validation.md) for affected
+renders and [workload access checks](../../../docs/security/README.md#review-workload-access)
+when permissions, credentials or exposure change. Compare the effective
+resources before and after the patch. Trace a changed reference to its
+consumer and identify any resources that would disappear.
+
+## Output rules
+
+- Order findings by severity. Give the source location, triggering condition,
+  observed evidence, impact and smallest corrective action.
+- Separate verified defects from untested assumptions and optional hardening.
+  List checks run and residual gaps even when there are no findings.
 
 ## References
-- `.github/instructions/security.instructions.md`
-- `.github/instructions/flux.instructions.md`
-- `.github/instructions/helm.instructions.md`
-- `.github/instructions/kubernetes.instructions.md`
-- `.github/instructions/kustomize.instructions.md`
+- `/docs/standards/repository-structure.md`
+- `/docs/security/secret-management.md`
+- `/docs/ci/pr-validation.md`

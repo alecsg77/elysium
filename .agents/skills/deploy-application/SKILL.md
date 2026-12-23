@@ -8,7 +8,7 @@ description: 'Deploy a new application to this Flux GitOps cluster. Use when ask
 ## When To Use
 - Use this skill for new application onboarding in this repository.
 - Use it when the user wants a new HelmRelease, Kustomize app, or raw-manifest deployment.
-- Do not use it for troubleshooting an existing failed deployment; use `troubleshoot-flux` or the `Troubleshooter` agent instead.
+- Do not use it for troubleshooting an existing failed deployment; use `troubleshoot-flux` instead.
 
 ## Required Inputs
 - Application name in kebab-case.
@@ -41,7 +41,3 @@ description: 'Deploy a new application to this Flux GitOps cluster. Use when ask
 ## References
 - `/docs/runbooks/add-application.md`
 - `/docs/standards/repository-structure.md`
-- `.github/instructions/flux.instructions.md`
-- `.github/instructions/helm.instructions.md`
-- `.github/instructions/kustomize.instructions.md`
-- `.github/instructions/kubernetes.instructions.md`

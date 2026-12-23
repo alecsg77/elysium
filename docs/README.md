@@ -10,15 +10,17 @@ proportional to the homelab risk and operational cost. Component requirements,
 public-repository secret safety, and explicitly accepted project constraints
 remain mandatory.
 
-For AI coding agents, `AGENTS.md` at the repository root is the portable entry point. GitHub Copilot additionally uses `/.github/copilot-instructions.md`, while Claude Code can bootstrap from `/CLAUDE.md`.
+For AI coding agents, `AGENTS.md` at the repository root is the portable entry point. Claude Code can bootstrap from `/CLAUDE.md`.
 
 ## Topics
 - **[Architecture](architecture/README.md)** - Cluster topology, network design, storage architecture, and security boundaries
 - **[Standards](standards/README.md)** - Repository structure, coding standards, and best practices
   - **[Repository Structure](standards/repository-structure.md)** - Authoritative guide to monorepo organization
   - **[Infrastructure Organization](standards/infrastructure-organization.md)** - Controller/config ownership and cluster parameter wrappers
+  - **[GitOps validation](standards/validation.md)** - Review rendered resources and plan rollout checks
 - **[Security](security/README.md)** - Secret management, RBAC policies, and incident response
 - **[Runbooks](runbooks/README.md)** - Operational procedures and step-by-step guides
+  - **[Issue resolution](runbooks/issue-resolution.md)** - Diagnose, plan, verify and escalate an incident
   - **[Adding Applications](runbooks/add-application.md)** - Complete workflow for deploying apps
   - **[Adding Infrastructure Components](runbooks/add-infrastructure-component.md)** - Platform controller/config workflow
   - **[Resource Optimization](runbooks/resource-optimization.md)** - Optimizing cluster resources

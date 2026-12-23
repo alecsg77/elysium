@@ -88,27 +88,14 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          exception='infrastructure/configs/ci/copilot-agent-rbac/secret.yaml'
           changed_yaml="$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA" -- \
             apps clusters functions infrastructure monitoring | grep -E '\.ya?ml$' || true)"
           unexpected="$(printf '%s\n' "$changed_yaml" | xargs -r grep -lE \
-            '^[[:space:]]*kind:[[:space:]]*Secret[[:space:]]*$' 2>/dev/null | \
-            grep -vFx "$exception" || true)"
+            '^[[:space:]]*kind:[[:space:]]*Secret[[:space:]]*$' 2>/dev/null || true)"
           test -z "$unexpected" || {
             echo "::error::Bare kind: Secret manifests are not allowed: $unexpected"
             exit 1;
           }
-          test -f "$exception"
-          grep -qx 'apiVersion: v1' "$exception"
-          grep -qx 'kind: Secret' "$exception"
-          grep -qx '  name: copilot-agent-readonly-token' "$exception"
-          grep -qx '  namespace: arc-runners' "$exception"
-          grep -qx '    kubernetes.io/service-account.name: copilot-agent-readonly' "$exception"
-          grep -qx 'type: kubernetes.io/service-account-token' "$exception"
-          if grep -qE '^[[:space:]]*(data|stringData):' "$exception"; then
-            echo "::error file=$exception::The service-account-token Secret scaffold must not define data."
-            exit 1
-          fi
 
       - name: Set up Flux CLI
         if: steps.changes.outputs.gitops == 'true'

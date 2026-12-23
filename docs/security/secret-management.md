@@ -374,10 +374,7 @@ kubectl create secret tls sealed-secrets-new-key \
 
 ## Guided Workflows
 
-For interactive guidance, use the Copilot skill:
-```
-Use the manage-sealed-secrets skill to guide secret creation
-```
+Use the [manage-sealed-secrets skill](../../.agents/skills/manage-sealed-secrets/SKILL.md) for interactive guidance.
 
 ## Related Documentation
 
