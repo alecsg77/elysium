@@ -26,5 +26,6 @@ ENV HOME=/home/coder \
     ORCA_USER_DATA_PATH=/home/coder/.config/orca
 USER coder
 WORKDIR /home/coder
+RUN coder version
 EXPOSE 6768
 ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/usr/local/bin/start-orca"]
