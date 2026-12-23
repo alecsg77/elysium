@@ -20,6 +20,7 @@ function dependency(manager, datasource, packageName, packageFile) {
 }
 
 const coder = dependency('custom.regex', 'custom.coder-cli-releases', 'coder/coder', hub);
+const orca = dependency('custom.regex', 'custom.orca-releases', 'stablyai/orca', 'coder/templates/orca-worker/scripts/start-orca.sh');
 const codex = dependency('custom.regex', 'github-releases', 'openai/codex', 'coder/templates/orca-worker/main.tf');
 const terraform = dependency('terraform', 'terraform-module', 'registry.coder.com/coder/git-config/coder');
 const checkout = dependency('github-actions', 'github-tags', 'actions/checkout', knowledge);
@@ -37,7 +38,7 @@ async function check(dep, updateType, expected, releaseTimestamp = published(80)
   return result;
 }
 
-for (const dep of [coder, codex, terraform, checkout, { ...checkout, packageName: 'actions/upload-artifact' }]) {
+for (const dep of [coder, orca, codex, terraform, checkout, { ...checkout, packageName: 'actions/upload-artifact' }]) {
   assert.equal((await applyPackageRules(dep)).separateMinorPatch, true);
   assert.equal((await check(dep, 'patch', true, null)).minimumReleaseAge ?? null, null);
   assert.equal((await check(dep, 'minor', true)).minimumReleaseAge, '3 days');
@@ -58,7 +59,6 @@ assert.equal(undated.minimumReleaseAge ?? null, null);
 
 for (const dep of [
   dependency('custom.regex', 'github-releases', 'k3s-io/k3s'),
-  dependency('custom.regex', 'custom.orca-releases', 'stablyai/orca'),
   dependency('custom.regex', 'custom.fission-releases', 'fission/fission'),
   dependency('flux', 'docker', 'postgres'),
   dependency('flux', 'github-tags', 'n8n-io/n8n-hosting'),
