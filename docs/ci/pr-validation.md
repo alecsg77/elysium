@@ -34,6 +34,7 @@ Additional checks are selected from the pull-request file list:
 | `coder/templates/` | Browser parameter validation, then `terraform fmt -check`, `init -backend=false`, `validate` and available tests for every current template root. |
 | `images/`, image publication workflow/helpers/tests | Validate stable SemVer increments, test image selection and registry guards, then build only new/changed `images/<name>/context` inputs for Linux amd64, without publishing. |
 | `.github/workflows/`, `scripts/` | actionlint plus shell syntax checks. |
+| `renovate.json`, `tests/ci/test-renovate.mjs` | Run the strict config validator and [auto-merge policy](merge-and-automerge-policy.md#bot-update-policy) tests with the pinned Renovate image, offline. |
 
 Local HelmReleases use `ChartVersion`. Increase the affected chart's top-level
 `Chart.yaml` version whenever packaged files change, including vendored dependencies,
