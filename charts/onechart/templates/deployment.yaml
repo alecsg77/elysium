@@ -36,7 +36,12 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- /* Flux includes the Git revision in the chart label. Only hash the rendered data. */}}
+        {{- $config := include "common.configmap.tpl" . }}
+        {{- if $config }}
+        {{- $config = ($config | fromYaml).data | mustToJson }}
+        {{- end }}
+        checksum/config: {{ $config | sha256sum }}
         {{- with .Values.podAnnotations }}
           {{- toYaml . | nindent 8 }}
         {{- end }}

@@ -1,0 +1,43 @@
+suite: Deployment ConfigMap checksum
+templates:
+  - deployment.yaml
+  - configmap.yaml
+tests:
+  # SHA-256 of the rendered data {"FLAG":"true"} in both revisions.
+  - it: hashes only ConfigMap data
+    chart:
+      version: 0.76.0+aaaaaaaaaaaa
+    set:
+      vars:
+        FLAG: true
+    asserts:
+      - template: deployment.yaml
+        equal:
+          path: spec.template.metadata.annotations["checksum/config"]
+          value: f0fa2bd79e086f57146dbf5d1e6b404a9b26232638b1d842c9dfb36e7963ae7c
+  - it: keeps the checksum across Git revisions and equivalent string values
+    chart:
+      version: 0.76.0+bbbbbbbbbbbb
+    set:
+      vars:
+        FLAG: "true"
+    asserts:
+      - template: deployment.yaml
+        equal:
+          path: spec.template.metadata.annotations["checksum/config"]
+          value: f0fa2bd79e086f57146dbf5d1e6b404a9b26232638b1d842c9dfb36e7963ae7c
+  - it: changes the checksum when the rendered value changes
+    set:
+      vars:
+        FLAG: false
+    asserts:
+      - template: deployment.yaml
+        equal:
+          path: spec.template.metadata.annotations["checksum/config"]
+          value: f94f5622e0c68bbf1b94e85b3ad24094f3cabc687dde80a450593779d6cc5dd0
+  - it: preserves the previous empty checksum without vars
+    asserts:
+      - template: deployment.yaml
+        equal:
+          path: spec.template.metadata.annotations["checksum/config"]
+          value: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
