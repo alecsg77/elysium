@@ -27,6 +27,16 @@ spec:
     disableTakeOwnership: false
     remediation:
       retries: 0
+  # Onechart requires fsGroup, but kubelet would grant group access to private stores.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: openclaw
+            patch: |-
+              - op: remove
+                path: /spec/template/spec/securityContext/fsGroup
   valuesFrom:
     - kind: ConfigMap
       name: openclaw-image-auto
@@ -108,7 +118,8 @@ spec:
             memory: 64Mi
         command: |
           # OpenClaw requires sticky protection on the shared temporary directory.
-          chmod +t /tmp || exit 1
+          set -eu
+          chmod 1777 /tmp
           mkdir -p /home/node/.openclaw/workspace
           mkdir -p /home/node/.openclaw/.npm
           mkdir -p /home/node/.cache
@@ -117,7 +128,22 @@ spec:
           chown 1000:1000 /home/node/.cache
           # Clear inherited setgid too, so the private cache mode is exactly 0700.
           chmod 00700 /home/node/.cache || exit 1
-          chmod +t /home/node/.openclaw || exit 1
+          [ ! -L /home/node/.openclaw ]
+          chmod 00700 /home/node/.openclaw
+          # Repair existing credentials after previous fsGroup mounts. Never
+          # follow links or create an empty store ahead of native migration.
+          client=/home/node/.openclaw/client
+          [ ! -L "$client" ]
+          if [ -d "$client" ]; then
+            chmod 00700 "$client"
+            for file in "$client"/credentials.sqlite "$client"/credentials.sqlite-*; do
+              [ ! -L "$file" ]
+              if [ -f "$file" ]; then
+                [ "$(stat -c %h "$file")" = 1 ]
+                chmod 0600 "$file"
+              fi
+            done
+          fi
           if [ ! -f /home/node/.openclaw/openclaw.json ]; then
             cp /config/openclaw.json /home/node/.openclaw/openclaw.json
           fi
