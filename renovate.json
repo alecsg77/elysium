@@ -260,7 +260,7 @@
     {
       "description": "Separate eligible patches from minors so a pending minor cannot hold a patch",
       "matchManagers": ["custom.regex", "terraform"],
-      "matchPackageNames": ["!codercom/enterprise-*", "!fission/fission", "!k3s-io/k3s", "!stablyai/orca"],
+      "matchPackageNames": ["!codercom/enterprise-*", "!fission/fission", "!k3s-io/k3s"],
       "separateMinorPatch": true
     },
     {
@@ -280,16 +280,6 @@
       "automerge": false,
       "commitMessagePrefix": "chore(fission): ",
       "commitMessageTopic": "align platform version"
-    },
-    {
-      "description": "Require review of Orca runtime and browser compatibility before updating workers",
-      "matchManagers": [
-        "custom.regex"
-      ],
-      "matchDatasources": [
-        "custom.orca-releases"
-      ],
-      "automerge": false
     },
     {
       "description": "Keep K3s controller upgrades manual",

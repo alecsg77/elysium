@@ -107,9 +107,14 @@ for pending checks. Keep patches separate from pending minors. Pre-1.0 releases
 can break compatibility even on a minor bump. We accept that risk for the
 eligible tools and rely on CI and the ability to revert the update.
 
+Orca Worker follows the table above. Renovate updates the runtime version and
+the Linux package SHA-256 together. CI validates the Coder template. Runtime
+startup, pairing and browser compatibility remain untested by CI. Check them
+when reviewing a major release or investigating a regression.
+
 ### Exceptions
 
-- Review K3s, the grouped Fission platform, Orca Worker runtime, n8n hosting
+- Review K3s, the grouped Fission platform, n8n hosting
   manifests and PostgreSQL. Dev Container features and project image base
   changes remain manual by default.
 - In the [image catalog](../../images/README.md), only Orca Hub Ubuntu digest
