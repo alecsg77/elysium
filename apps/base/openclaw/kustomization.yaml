@@ -4,10 +4,3 @@ kind: Kustomization
 resources:
   - openclaw-config.yaml
   - openclaw-release.yaml
-  - resourceset-image-automation.yaml
-  - promotion.yaml
-
-configMapGenerator:
-  - name: openclaw-promotion
-    files:
-      - promotion.py
