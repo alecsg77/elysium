@@ -316,7 +316,7 @@ resource "kubernetes_deployment" "main" {
 
         container {
           name              = "dev"
-          image             = "ghcr.io/coder/envbox:0.6.9"
+          image             = "ghcr.io/coder/envbox:0.6.10"
           image_pull_policy = "IfNotPresent"
           command           = ["/envbox", "docker"]
 
