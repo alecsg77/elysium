@@ -144,12 +144,26 @@
       "enabled": false
     },
     {
-      "description": "Automerge patch updates to GitHub-owned actions in the read-only knowledge-base workflow",
+      "description": "Batch reviewed GitHub Actions minor and patch releases",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "GitHub Actions releases"
+    },
+    {
+      "description": "Review changed SHAs for existing action tags separately from releases",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["digest"],
+      "groupName": "GitHub Actions digests"
+    },
+    {
+      "description": "Automerge mature minor and patch releases in the read-only knowledge-base workflow",
       "matchManagers": ["github-actions"],
       "matchFileNames": [".github/workflows/update-knowledge-base.yml"],
       "matchPackageNames": ["actions/checkout", "actions/upload-artifact"],
-      "matchUpdateTypes": ["patch"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "minimumReleaseAge": "3 days",
       "additionalBranchPrefix": "knowledge-base-",
+      "groupName": null,
       "automerge": true,
       "automergeType": "pr",
       "automergeStrategy": "squash",
