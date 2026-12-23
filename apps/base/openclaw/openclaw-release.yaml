@@ -27,16 +27,6 @@ spec:
     disableTakeOwnership: false
     remediation:
       retries: 0
-  # Onechart requires fsGroup, but kubelet would grant group access to private stores.
-  postRenderers:
-    - kustomize:
-        patches:
-          - target:
-              kind: Deployment
-              name: openclaw
-            patch: |-
-              - op: remove
-                path: /spec/template/spec/securityContext/fsGroup
   valuesFrom:
     - kind: ConfigMap
       name: openclaw-image-auto
@@ -65,7 +55,10 @@ spec:
       helm.sh/resource-policy: keep
     podDisruptionBudgetEnabled: false
     podSecurityContext:
+      # The adopted Deployment retains fsGroup from its previous field manager.
+      # Skip recursive chmod on subsequent mounts of the prepared local volume.
       fsGroup: 1000
+      fsGroupChangePolicy: OnRootMismatch
       seccompProfile:
         type: RuntimeDefault
     podSpec:
@@ -129,7 +122,9 @@ spec:
           # Clear inherited setgid too, so the private cache mode is exactly 0700.
           chmod 00700 /home/node/.cache || exit 1
           [ ! -L /home/node/.openclaw ]
-          chmod 00700 /home/node/.openclaw
+          # Kubelet checks group rwx and setgid. Sticky protects the shared
+          # root as required by OpenClaw. Keep client credentials owner-only.
+          chmod 03770 /home/node/.openclaw
           # Repair existing credentials after previous fsGroup mounts. Never
           # follow links or create an empty store ahead of native migration.
           client=/home/node/.openclaw/client
