@@ -34,6 +34,5 @@ description: 'Generate or update GitOps documentation for this repository. Use w
 - Avoid duplicating procedures already documented elsewhere.
 
 ## References
-- `.github/instructions/documentation.instructions.md`
 - `/docs/README.md`
 - `/docs/standards/repository-structure.md`

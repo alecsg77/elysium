@@ -8,14 +8,13 @@ description: 'Troubleshoot Flux, HelmRelease, Kustomization, and Kubernetes depl
 ## When To Use
 - Use this skill for on-demand diagnostics of Flux or Kubernetes deployment failures.
 - Use it when the user provides a failing resource, namespace, issue number, or error message.
-- Prefer the `Troubleshooter` agent when the investigation needs a dedicated diagnostic mode, multi-stage issue workflow, or follow-on coordination handoff.
 
 ## Diagnostic Flow
 1. Start from the most concrete anchor available.
 2. Verify Flux health and identify the first failing control point.
 3. Separate root cause from cascading symptoms.
 4. Summarize evidence, likely cause, and the next corrective workflow.
-5. When a GitHub issue workflow is needed, hand off to `Issue Coordinator` or use the documented web troubleshooting flow.
+5. When a GitHub issue workflow is needed, use the documented web troubleshooting flow.
 
 ## Boundaries
 - Stay read-only unless the user explicitly changes mode or asks for implementation.
@@ -27,5 +26,3 @@ description: 'Troubleshoot Flux, HelmRelease, Kustomization, and Kubernetes depl
 - `/docs/troubleshooting/web-troubleshooting.md`
 - `/docs/troubleshooting/known-issues.md`
 - `/docs/security/secure-troubleshooting.md`
-- `.github/instructions/flux.instructions.md`
-- `.github/instructions/kubernetes.instructions.md`

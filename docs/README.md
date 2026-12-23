@@ -10,7 +10,7 @@ proportional to the homelab risk and operational cost. Component requirements,
 public-repository secret safety, and explicitly accepted project constraints
 remain mandatory.
 
-For AI coding agents, `AGENTS.md` at the repository root is the portable entry point. GitHub Copilot additionally uses `/.github/copilot-instructions.md`, while Claude Code can bootstrap from `/CLAUDE.md`.
+For AI coding agents, `AGENTS.md` at the repository root is the portable entry point. Claude Code can bootstrap from `/CLAUDE.md`.
 
 ## Topics
 - **[Architecture](architecture/README.md)** - Cluster topology, network design, storage architecture, and security boundaries

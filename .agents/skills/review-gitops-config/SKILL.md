@@ -23,8 +23,6 @@ description: 'Review Kubernetes manifests, HelmRelease values, Flux resources, a
 - Keep summaries short and secondary.
 
 ## References
-- `.github/instructions/security.instructions.md`
-- `.github/instructions/flux.instructions.md`
-- `.github/instructions/helm.instructions.md`
-- `.github/instructions/kubernetes.instructions.md`
-- `.github/instructions/kustomize.instructions.md`
+- `/docs/standards/repository-structure.md`
+- `/docs/security/secret-management.md`
+- `/docs/ci/pr-validation.md`

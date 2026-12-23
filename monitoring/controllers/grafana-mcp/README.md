@@ -102,8 +102,6 @@ git push
 
 ## MCP Client Configuration
 
-This section covers 3 different configuration methods for connecting to the Grafana MCP server.
-
 **Transport Mode**: The server is explicitly configured with **Streamable HTTP** transport via the `-t streamable-http` flag (MCP protocol 2025-06-18). This provides native support for modern MCP clients:
 - **Modern clients** (VSCode, Claude Desktop): Use `"type": "http"` - supports both POST and GET on `/mcp` endpoint
 - **Protocol support**: Full implementation of MCP 2025-06-18 Streamable HTTP specification
@@ -111,7 +109,7 @@ This section covers 3 different configuration methods for connecting to the Graf
 
 Clients should use `"type": "http"` (not `"sse"`) as this is the Streamable HTTP transport mode.
 
-### Configuration 1: VS Code and Mux project configuration
+### VS Code and Mux project configuration
 
 **Use Case**: Clients running inside the Kubernetes cluster, including Coder workspaces and ARC runners.
 
@@ -125,77 +123,6 @@ http://grafana-mcp.monitoring.svc:8000/mcp
 - No ExternalDNS record, private DNS name, certificate, or Tailscale Ingress is used for Grafana MCP.
 - The endpoint is reachable only from workloads that can resolve and reach the cluster Service network.
 - External Tailnet clients cannot access Grafana MCP directly.
-
-### Configuration 3: GitHub Copilot Coding Agent
-
-**Use Case**: GitHub Copilot coding agent running in the cluster via Actions Runner Controller (ARC).
-
-**Access Method**: Direct cluster Service access over HTTP
-
-**Read-Only Configuration**: Configure read-only tools to prevent accidental modifications during troubleshooting.
-
-**Setup Instructions**:
-
-1. Navigate to your GitHub repository settings
-2. Go to: **Copilot** → **MCP Servers**
-3. Add the following configuration:
-
-```json
-{
-  "mcpServers": {
-    "grafana": {
-      "url": "http://grafana-mcp.monitoring.svc:8000/mcp",
-      "type": "http",
-      "tools": [
-        "get_dashboard",
-        "search_dashboards",
-        "get_datasources",
-        "prometheus_query",
-        "prometheus_query_range",
-        "prometheus_series",
-        "prometheus_labels",
-        "prometheus_label_values",
-        "loki_query",
-        "loki_query_range",
-        "loki_series",
-        "loki_labels",
-        "loki_label_values",
-        "tempo_search",
-        "tempo_trace_by_id",
-        "list_folders",
-        "list_alert_rules",
-        "list_alert_instances",
-        "list_alert_contacts",
-        "get_alert_rule",
-        "list_incidents",
-        "get_incident",
-        "list_teams",
-        "list_users"
-      ]
-    }
-  }
-}
-```
-
-**Read-Only Tools**:
-The configuration above includes only read-only tools. The following write operations are excluded:
-- `update_dashboard` - Dashboard modifications
-- `create_folder` - Folder creation
-- `create_incident`, `add_activity_to_incident` - Incident management
-- `create_alert_rule`, `update_alert_rule`, `delete_alert_rule` - Alert rule modifications
-- `create_annotation`, `update_annotation`, `patch_annotation` - Annotation modifications
-- `find_error_pattern_logs`, `find_slow_requests` - Investigation creation (Sift tools)
-
-**Characteristics**:
-- Read-only access for safe troubleshooting
-- Uses the same private DNS/TLS endpoint as Configuration 1
-- GitHub Copilot agent runs in `arc-runners` namespace
-- Prevents accidental modifications during automated workflows
-- Full observability data access for AI-assisted debugging
-
-**References**:
-- [GitHub Copilot Coding Agent with MCP](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/coding-agent/extend-coding-agent-with-mcp#writing-a-json-configuration-for-mcp-servers)
-- [Grafana MCP Read-Only Mode](https://github.com/grafana/mcp-grafana/blob/main/README.md#read-only-mode)
 
 ## Usage Examples
 
@@ -450,7 +377,6 @@ Clients outside the cluster network are intentionally unsupported; no Tailnet or
 - [Grafana Service Accounts Documentation](https://grafana.com/docs/grafana/latest/administration/service-accounts/)
 - [Grafana Helm Charts](https://github.com/grafana/helm-charts)
 - [Flux HelmRelease Documentation](https://fluxcd.io/docs/components/helm/helmreleases/)
-- [GitHub Copilot Coding Agent with MCP](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/coding-agent/extend-coding-agent-with-mcp)
 
 ## Related Components
 
@@ -458,7 +384,6 @@ Clients outside the cluster network are intentionally unsupported; no Tailnet or
 - **Tailscale Operator**: Provides private network access
 - **Sealed Secrets**: Encrypts sensitive credentials
 - **Flux**: GitOps continuous delivery
-- **Actions Runner Controller (ARC)**: GitHub Actions self-hosted runners for Copilot agent
 
 ## Security Considerations
 
@@ -468,5 +393,4 @@ Clients outside the cluster network are intentionally unsupported; no Tailnet or
 - Access restricted to Tailscale network for external access
 - Internal cluster access for in-cluster workloads
 - Token rotation recommended quarterly
-- Use read-only tool configuration for GitHub Copilot agent to prevent accidental modifications
 - Audit logs available in Grafana for API access tracking

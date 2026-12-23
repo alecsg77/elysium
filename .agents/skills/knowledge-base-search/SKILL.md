@@ -25,4 +25,3 @@ description: 'Search historical GitHub issues and local troubleshooting docs for
 ## References
 - `/docs/troubleshooting/known-issues.md`
 - `/docs/troubleshooting/web-troubleshooting.md`
-- `.github/agents/troubleshooter.agents.md`

@@ -23,7 +23,7 @@ These checks run on every pull request:
 | --- | --- |
 | `yamllint .` | YAML syntax and repository formatting policy. |
 | Gitleaks | Detects secrets in the pull-request diff using `.gitleaks.toml`. |
-| Plaintext Secret guard | Rejects changed YAML `kind: Secret` manifests under GitOps and Fission paths, except for the verified service-account-token scaffold described below. |
+| Plaintext Secret guard | Rejects changed YAML `kind: Secret` manifests under GitOps and Fission paths. |
 
 Additional checks are selected from the pull-request file list:
 
@@ -80,10 +80,6 @@ changes are unaffected.
 ## Secret handling
 
 Plain Kubernetes `Secret` manifests are not permitted in GitOps or Fission source.
-The only exception is
-`infrastructure/configs/ci/copilot-agent-rbac/secret.yaml`, which must remain a
-`kubernetes.io/service-account-token` scaffold with the verified name, namespace, and
-service-account annotation and without `data` or `stringData`.
 
 `.gitleaks.toml` permits a complete Bitnami SealedSecret ciphertext-shaped scalar
 line. Gitleaks evaluates lines rather than YAML structure, so a deliberately crafted

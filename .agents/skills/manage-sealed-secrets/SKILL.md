@@ -37,5 +37,3 @@ description: 'Create, rotate, and wire Bitnami Sealed Secrets for this GitOps re
 
 ## References
 - `/docs/security/secret-management.md`
-- `.github/instructions/security.instructions.md`
-- `.github/instructions/flux.instructions.md`
