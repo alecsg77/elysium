@@ -9,6 +9,20 @@
   },
   "customManagers": [
     {
+      "description": "Orca Hub Coder CLI version and Linux amd64 archive checksum",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^images/orca-hub/context/Dockerfile$/"
+      ],
+      "matchStrings": [
+        "ARG CODER_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)\\r?\\nARG CODER_SHA256=(?<currentDigest>[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "custom.coder-cli-releases",
+      "depNameTemplate": "coder/coder",
+      "versioningTemplate": "semver",
+      "autoReplaceStringTemplate": "ARG CODER_VERSION={{{newValue}}}\nARG CODER_SHA256={{{newDigest}}}"
+    },
+    {
       "description": "Orca workspace release and matching Linux Desktop package checksum",
       "customType": "regex",
       "managerFilePatterns": [
@@ -110,6 +124,12 @@
     }
   ],
   "customDatasources": {
+    "coder-cli-releases": {
+      "defaultRegistryUrlTemplate": "https://api.github.com/repos/coder/coder/releases?per_page=100",
+      "transformTemplates": [
+        "{\"releases\": [$map($filter($[draft = false and prerelease = false and published_at and $match(tag_name, /^v[0-9]+[.][0-9]+[.][0-9]+$/)], function($r) { $exists($match($r.assets[name = (\"coder_\" & $substringAfter($r.tag_name, \"v\") & \"_linux_amd64.tar.gz\")].digest & \"\", /^sha256:[a-f0-9]{64}$/)) }), function($r) { {\"version\": $substringAfter($r.tag_name, \"v\"), \"digest\": $substringAfter($r.assets[name = (\"coder_\" & $substringAfter($r.tag_name, \"v\") & \"_linux_amd64.tar.gz\")].digest, \"sha256:\"), \"releaseTimestamp\": $r.published_at, \"sourceUrl\": \"https://github.com/coder/coder\", \"changelogUrl\": $r.html_url} })]}"
+      ]
+    },
     "orca-releases": {
       "defaultRegistryUrlTemplate": "https://api.github.com/repos/stablyai/orca/releases?per_page=100",
       "transformTemplates": [
@@ -184,7 +204,7 @@
     },
     {
       "description": "Bump the Orca Hub release when its Dockerfile dependencies change",
-      "matchManagers": ["dockerfile"],
+      "matchManagers": ["dockerfile", "custom.regex"],
       "matchFileNames": ["images/orca-hub/context/Dockerfile"],
       "rebaseWhen": "behind-base-branch",
       "bumpVersions": [
@@ -220,6 +240,19 @@
       "automergeStrategy": "squash",
       "platformAutomerge": true,
       "commitMessagePrefix": "chore(deps): "
+    },
+    {
+      "description": "Review Coder CLI updates by default, including checksum-only changes",
+      "matchDatasources": ["custom.coder-cli-releases"],
+      "automerge": false
+    },
+    {
+      "description": "Automerge Orca Hub Coder CLI patches after three days and the image smoke test",
+      "matchDatasources": ["custom.coder-cli-releases"],
+      "matchFileNames": ["images/orca-hub/context/Dockerfile"],
+      "matchUpdateTypes": ["patch"],
+      "minimumReleaseAge": "3 days",
+      "automerge": true
     },
     {
       "description": "Keep Fission chart, CRDs, and CLI pins in one reviewable update",
