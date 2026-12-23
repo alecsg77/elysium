@@ -1,6 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
+  "automerge": false,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "platformAutomerge": true,
+  "ignoreUnstable": true,
   "enabledManagers": ["custom.regex", "devcontainer", "dockerfile", "flux", "github-actions", "terraform"],
   "flux": {
     "managerFilePatterns": [
@@ -177,18 +182,21 @@
       "groupName": "GitHub Actions digests"
     },
     {
-      "description": "Automerge mature minor and patch releases in the read-only knowledge-base workflow",
+      "description": "Separate read-only workflow patches from pending minors",
+      "matchManagers": ["github-actions"],
+      "matchFileNames": [".github/workflows/update-knowledge-base.yml"],
+      "matchPackageNames": ["actions/checkout", "actions/upload-artifact"],
+      "separateMinorPatch": true
+    },
+    {
+      "description": "Automerge minor and patch releases in the read-only knowledge-base workflow",
       "matchManagers": ["github-actions"],
       "matchFileNames": [".github/workflows/update-knowledge-base.yml"],
       "matchPackageNames": ["actions/checkout", "actions/upload-artifact"],
       "matchUpdateTypes": ["minor", "patch"],
-      "minimumReleaseAge": "3 days",
       "additionalBranchPrefix": "knowledge-base-",
       "groupName": null,
-      "automerge": true,
-      "automergeType": "pr",
-      "automergeStrategy": "squash",
-      "platformAutomerge": true
+      "automerge": true
     },
     {
       "description": "Keep Dockerfile updates opt-in to the project image catalog",
@@ -222,10 +230,7 @@
       "matchFileNames": ["images/orca-hub/context/Dockerfile"],
       "matchPackageNames": ["ubuntu"],
       "matchUpdateTypes": ["digest"],
-      "automerge": true,
-      "automergeType": "pr",
-      "automergeStrategy": "squash",
-      "platformAutomerge": true
+      "automerge": true
     },
     {
       "description": "Update the pinned OpenClaw release in one weekly PR",
@@ -237,10 +242,7 @@
       "schedule": ["* * * * 1"],
       "separateMajorMinor": false,
       "pinDigests": true,
-      "automerge": true,
-      "automergeType": "pr",
-      "automergeStrategy": "squash",
-      "platformAutomerge": true
+      "automerge": true
     },
     {
       "description": "Require reviewed PRs for n8n hosting manifests and PostgreSQL",
@@ -249,26 +251,24 @@
       "automerge": false
     },
     {
-      "description": "Automerge custom-regex updates after required checks pass",
-      "matchManagers": ["custom.regex"],
-      "automerge": true,
-      "automergeType": "pr",
-      "automergeStrategy": "squash",
-      "platformAutomerge": true,
-      "commitMessagePrefix": "chore(deps): "
-    },
-    {
-      "description": "Review Coder CLI updates by default, including checksum-only changes",
-      "matchDatasources": ["custom.coder-cli-releases"],
+      "description": "Keep OpenClaw checksum-only changes manual",
+      "matchManagers": ["flux"],
+      "matchPackageNames": ["ghcr.io/openclaw/openclaw"],
+      "matchUpdateTypes": ["digest", "pinDigest"],
       "automerge": false
     },
     {
-      "description": "Automerge Orca Hub Coder CLI patches after three days and the image smoke test",
-      "matchDatasources": ["custom.coder-cli-releases"],
-      "matchFileNames": ["images/orca-hub/context/Dockerfile"],
-      "matchUpdateTypes": ["patch"],
-      "minimumReleaseAge": "3 days",
-      "automerge": true
+      "description": "Separate eligible patches from minors so a pending minor cannot hold a patch",
+      "matchManagers": ["custom.regex", "terraform"],
+      "matchPackageNames": ["!codercom/enterprise-*", "!fission/fission", "!k3s-io/k3s", "!stablyai/orca"],
+      "separateMinorPatch": true
+    },
+    {
+      "description": "Automerge routine SemVer updates, including 0.x, after required checks",
+      "matchManagers": ["custom.regex", "terraform"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true,
+      "commitMessagePrefix": "chore(deps): "
     },
     {
       "description": "Keep Fission chart, CRDs, and CLI pins in one reviewable update",
@@ -292,26 +292,32 @@
       "automerge": false
     },
     {
-      "description": "Keep custom-regex major updates manual",
-      "matchManagers": ["custom.regex"],
-      "matchUpdateTypes": ["major"],
-      "automerge": false
-    },
-    {
       "description": "Keep K3s controller upgrades manual",
       "matchManagers": ["custom.regex"],
       "matchPackageNames": ["k3s-io/k3s"],
       "automerge": false
     },
     {
-      "description": "Automerge Terraform minor and patch updates after required checks pass",
-      "matchManagers": ["terraform"],
+      "description": "Route undated SemVer minors to review instead of waiting indefinitely",
+      "matchManagers": ["custom.regex", "terraform", "github-actions"],
+      "matchUpdateTypes": ["minor"],
+      "matchJsonata": ["$not($exists(releaseTimestamp)) or $not($boolean(releaseTimestamp))"],
+      "automerge": false
+    },
+    {
+      "description": "Wait 72 hours for automatic SemVer minors only",
+      "matchManagers": ["custom.regex", "terraform", "github-actions"],
+      "matchUpdateTypes": ["minor"],
+      "matchJsonata": ["automerge = true"],
+      "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "Preserve same-year calendar updates for Coder enterprise images",
+      "matchManagers": ["custom.regex", "terraform"],
+      "matchPackageNames": ["codercom/enterprise-base", "codercom/enterprise-node", "codercom/enterprise-desktop"],
       "matchUpdateTypes": ["minor", "patch"],
-      "automerge": true,
-      "automergeType": "pr",
-      "automergeStrategy": "squash",
-      "platformAutomerge": true,
-      "commitMessagePrefix": "chore(deps): "
+      "minimumReleaseAge": null,
+      "automerge": true
     },
     {
       "description": "codercom enterprise images use ubuntu-YYYYMMDD tags - parse as calendar versioning",

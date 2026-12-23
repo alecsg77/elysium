@@ -31,7 +31,8 @@ Flux manager updates both in a single change. Leave `image.digest` unset.
 
 Renovate can open an update PR on Mondays in Europe/Rome for numeric release
 tags, including numeric corrections such as `2026.7.1-2`. GitHub can squash
-the PR once required checks pass, even outside that window. The schedule
+version updates once required checks pass, even outside that window.
+Changing only the digest requires review. The schedule
 does not guarantee seven days between merges. Registry tags replace the
 npm and GitHub release cross-check. The PR does not check release age, live
 gateway health or backup freshness. K8up still runs independently.

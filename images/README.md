@@ -63,11 +63,11 @@ an image input change.
 
 Renovate increments `orca-hub/VERSION` by one patch release when it updates a
 Dockerfile dependency and rebases outdated branches against `main`. Ubuntu digest
-refreshes and Coder CLI patches use native squash auto-merge after the required
-checks pass. The build runs `coder version` as the runtime user. Renovate waits
-at least 72 hours after GitHub release publication before proposing a Coder CLI
-patch and updates the Linux amd64 archive SHA-256 with the version. Other image
-updates, including Coder CLI minor and major releases, require review. Set
+refreshes and Coder CLI patches can auto-merge as soon as the required checks pass.
+Coder CLI minor releases also require 72 hours since GitHub release publication.
+Renovate updates the Linux amd64 archive SHA-256 with the version. The build runs
+`coder version` as the runtime user. Other image updates, including Coder CLI
+major releases and archive checksum-only changes, require review. Set
 the appropriate image release if the update changes the compatibility contract.
 Update the hub's Orca version and server archive SHA-256 together following the
 image README.

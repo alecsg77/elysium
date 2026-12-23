@@ -56,6 +56,7 @@ jobs:
               'scripts/ci/plan-image-builds.py', 'scripts/ci/check-image-tag.sh',
               'tests/ci/test-image-builds.py', 'tests/ci/test-check-image-tag.sh'));
             core.setOutput('actions-scripts', hasPrefix('.github/workflows/', 'scripts/'));
+            core.setOutput('renovate', hasPrefix('renovate.json', 'tests/ci/test-renovate.mjs'));
             core.setOutput('fission', hasPrefix(
               'apps/base/fission/', 'apps/kyrion/fission/',
               '.github/workflows/deploy-functions.yml',
@@ -174,6 +175,15 @@ jobs:
               -schema-location default \
               -schema-location '.github/schemas/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
               -schema-location "https://raw.githubusercontent.com/datreeio/CRDs-catalog/${CRDS_CATALOG_COMMIT}/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+
+      - name: Validate Renovate configuration and auto-merge policy
+        if: steps.changes.outputs.renovate == 'true'
+        run: |
+          docker run --rm --network none \
+            -v "$PWD/renovate.json:/usr/src/app/renovate.json:ro" \
+            -v "$PWD/tests/ci/test-renovate.mjs:/usr/src/app/test-renovate.mjs:ro" \
+            ghcr.io/renovatebot/renovate:45.25.0@sha256:649f85f5fccae41ccccd27fba1338d118c645478ac70a02c9bf9326682ea8da9 \
+            bash -ec 'renovate-config-validator --strict --no-global renovate.json && node test-renovate.mjs'
 
       - name: Set up Helm
         if: steps.changes.outputs.charts == 'true' || steps.changes.outputs.fission == 'true'

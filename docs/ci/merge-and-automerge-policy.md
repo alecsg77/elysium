@@ -87,28 +87,48 @@ complete matrix and known limits.
 
 ## Bot update policy
 
-Bot PRs are subject to the same ruleset and required checks. Renovate enables native squash auto-merge for eligible
-`custom.regex` updates and Terraform minor or patch updates after `PR Validate Simple /
-validate` and `Flux Bootstrap Guard / guard` pass. Custom-regex major updates, K3s
-controller upgrades, and the grouped Fission platform update are explicit manual
-exceptions.
-
-Renovate owns routine GitHub Actions version updates, keeps their refs pinned to
-commit SHAs, and rebases outstanding PRs when `main` advances. Dependabot's
-version-update limit for this ecosystem is zero. Its security updates have a
-separate limit. Native squash auto-merge covers minor and patch releases of
+Renovate uses native GitHub squash auto-merge. The required checks and the
+up-to-date branch requirement still apply. The following defaults cover stable
+SemVer releases tracked by the custom regex and Terraform managers, plus
 `actions/checkout` and `actions/upload-artifact` in the read-only knowledge-base
-workflow once the release is at least three days old. Other
-Actions updates require review. Renovate batches minor and patch releases together
-and opens a separate group for SHA changes on existing tags. Review the release
-group first, then check which digest changes still apply. Major updates remain
-separate. The immutable Flux Bootstrap Guard workflow is
-excluded from routine updates and follows the break-glass procedure below.
+workflow. Examples include Coder CLI, GitHub CLI, Codex and Terraform modules.
 
-Major upgrades and changes affecting controllers, CRDs, stateful workloads, storage,
-Tailscale, or the GitOps control plane remain outside the automatic R0 category. There
-is no global CODEOWNERS mapping that requests an informational owner review for every
-PR; the required checks are the automated gate for bot updates.
+| Change | Decision |
+| --- | --- |
+| Patch, including `0.x` | Auto-merge after CI with no age requirement. |
+| Minor, including `0.x` | Auto-merge after CI once the release is at least 72 hours old. |
+| Minor with no publication timestamp | Open a PR for review. Some container and Terraform registries omit this field. |
+| Major, checksum-only or digest-only | Require review. |
+| Prerelease | Ignore when tracking stable releases. |
+
+The age starts at upstream publication. Renovate can pick an older eligible
+release while a newer one waits. Check the [Dependency Dashboard](https://github.com/alecsg77/elysium/issues/23)
+for pending checks. Keep patches separate from pending minors. Pre-1.0 releases
+can break compatibility even on a minor bump. We accept that risk for the
+eligible tools and rely on CI and the ability to revert the update.
+
+### Exceptions
+
+- Review K3s, the grouped Fission platform, Orca Worker runtime, n8n hosting
+  manifests and PostgreSQL. Dev Container features and project image base
+  changes remain manual by default.
+- In the [image catalog](../../images/README.md), only Orca Hub Ubuntu digest
+  refreshes bypass digest review. Coder CLI archive version bumps include their
+  matching SHA-256 and follow the SemVer table. The image must build and run
+  `coder version` as the runtime user.
+- Calendar tags have independent rules. Coder enterprise images can auto-merge
+  within the same year. [OpenClaw](../runbooks/resourceset-image-automation.md#openclaw-uses-a-git-pin)
+  keeps Monday version updates and manual digest-only review.
+- Other Actions, including validation, publication and deployment, require
+  review. The Flux Bootstrap Guard stays excluded. Renovate pins Actions to
+  full SHAs and groups reviewed minor and patch releases separately from
+  digest changes. Review releases first, then check which digest changes
+  still apply. Dependabot handles security alerts separately.
+
+The required workflow runs [policy tests](../../tests/ci/test-renovate.mjs)
+when the policy or its tests change. They use the rule matcher and release
+filter from the pinned Renovate image. Verify the internal module paths when
+upgrading that image.
 
 ## Break-glass
 
