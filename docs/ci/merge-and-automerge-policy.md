@@ -96,9 +96,13 @@ exceptions.
 Renovate owns routine GitHub Actions version updates, keeps their refs pinned to
 commit SHAs, and rebases outstanding PRs when `main` advances. Dependabot's
 version-update limit for this ecosystem is zero. Its security updates have a
-separate limit. Native squash auto-merge covers patch updates to `actions/checkout`
-and `actions/upload-artifact` in the read-only knowledge-base workflow. Other
-Actions updates require review. The immutable Flux Bootstrap Guard workflow is
+separate limit. Native squash auto-merge covers minor and patch releases of
+`actions/checkout` and `actions/upload-artifact` in the read-only knowledge-base
+workflow once the release is at least three days old. Other
+Actions updates require review. Renovate batches minor and patch releases together
+and opens a separate group for SHA changes on existing tags. Review the release
+group first, then check which digest changes still apply. Major updates remain
+separate. The immutable Flux Bootstrap Guard workflow is
 excluded from routine updates and follows the break-glass procedure below.
 
 Major upgrades and changes affecting controllers, CRDs, stateful workloads, storage,
