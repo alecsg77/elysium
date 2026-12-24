@@ -17,8 +17,7 @@ pod per workspace. Use a separate workspace for each test identity.
 ## Prerequisites
 
 The Coder deployment needs wildcard app routing and a default storage class.
-Selkies listens on the pod network without authentication. The owner restriction
-applies only through the Coder proxy. Use only in a trusted test namespace.
+Use a trusted test namespace. Selkies and CDP trust processes inside the pod.
 This template does not install a NetworkPolicy or restrict egress.
 
 ## Architecture
@@ -27,7 +26,8 @@ The Coder agent runs in its own container. The Chromium container mounts the
 profile PVC at `/config` and uses a memory-backed `/dev/shm`. Neither container
 automatically mounts a Kubernetes service account token. The Coder agent proxies
 the owner-only desktop on pod loopback. No Kubernetes Service or Ingress is
-created. CDP is a loopback listener without its own authentication.
+created. Selkies (3000 and 3001) and CDP (9222) bind to loopback without
+their own authentication. Verify all three listeners after image updates.
 
 Stopping the workspace removes the deployment and preserves the PVC. Deleting
 the workspace deletes the PVC. A site can expire a login independently of the
@@ -35,7 +35,8 @@ profile. The stop hook requests a clean Chromium exit. On startup the init conta
 
 ## Acceptance test
 
-1. Open Chromium from the workspace. Visit an approved test page and create a
+1. Verify the desktop and CDP respond on loopback and refuse connections
+   to the pod IP. Open Chromium from the workspace. Visit an approved test page and create a
    disposable bookmark. Keep the browser open.
 2. From a trusted client authenticated to Coder, run
    `coder port-forward <workspace> --tcp 127.0.0.1:19222:9222`.

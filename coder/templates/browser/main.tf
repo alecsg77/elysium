@@ -17,7 +17,7 @@ provider "kubernetes" {}
 variable "namespace" {
   type        = string
   default     = "coder"
-  description = "Existing workspace namespace with the browser ingress policy."
+  description = "Existing workspace namespace."
 }
 
 data "coder_workspace" "me" {}
@@ -192,6 +192,10 @@ resource "kubernetes_deployment_v1" "browser" {
                 command = ["python3", "-c", file("${path.module}/close-browser.py")]
               }
             }
+          }
+          env {
+            name  = "SELKIES_ADDR"
+            value = "127.0.0.1"
           }
           env {
             name  = "CHROME_CLI"
