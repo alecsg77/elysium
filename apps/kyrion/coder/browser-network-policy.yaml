@@ -1,0 +1,12 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: coder-browser
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: coder-browser
+  policyTypes:
+    - Ingress
+  # The Coder agent reaches Selkies and CDP on the shared pod loopback.
+  ingress: []
