@@ -189,14 +189,7 @@ resource "kubernetes_deployment_v1" "browser" {
           lifecycle {
             pre_stop {
               exec {
-                command = ["sh", "-c", <<-EOT
-                  pkill -TERM -o -x chromium || exit 0
-                  for i in $(seq 1 25); do
-                    test -L /config/browser-profile/SingletonLock || exit 0
-                    sleep 1
-                  done
-                EOT
-                ]
+                command = ["python3", "-c", file("${path.module}/close-browser.py")]
               }
             }
           }
