@@ -38,7 +38,11 @@ preserves the desktop integration and leaves the persistent profile untouched.
 
 Stopping the workspace removes the deployment and preserves the PVC. Deleting
 the workspace deletes the PVC. A site can expire a login independently of the
-profile. The stop hook requests a clean Chromium exit. On startup the init container removes stale Chromium lock symlinks from the dedicated profile.
+profile. The stop hook runs Bash as `abc` using `s6-setuidgid`. It uses
+`curl` and `jq` to close page tabs over loopback CDP and waits for Chromium
+to release its profile lock. Check these tools and recent cookie persistence
+after image updates. On startup the init container removes stale Chromium
+lock symlinks from the dedicated profile.
 
 ## File exchange
 

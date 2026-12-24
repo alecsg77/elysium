@@ -231,7 +231,7 @@ resource "kubernetes_deployment_v1" "browser" {
           lifecycle {
             pre_stop {
               exec {
-                command = ["python3", "-c", file("${path.module}/close-browser.py")]
+                command = ["/usr/bin/s6-setuidgid", "abc", "/bin/bash", "-c", file("${path.module}/close-browser.sh")]
               }
             }
           }
