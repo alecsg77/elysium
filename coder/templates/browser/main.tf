@@ -139,7 +139,7 @@ resource "kubernetes_deployment_v1" "browser" {
         # pod has no live browser sharing this workspace's single-writer PVC.
         init_container {
           name  = "prepare-browser"
-          image = "alpine:3.23"
+          image = "alpine:3.25"
           command = ["sh", "-ec", <<-EOT
             mkdir -p -m 700 /exchange/uploads /exchange/downloads
             test ! -L /config/browser-profile
@@ -167,7 +167,7 @@ resource "kubernetes_deployment_v1" "browser" {
         }
         container {
           name    = "agent"
-          image   = "alpine:3.23"
+          image   = "alpine:3.25"
           command = ["sh", "-c", coder_agent.main.init_script]
           env {
             name  = "CODER_AGENT_TOKEN"
