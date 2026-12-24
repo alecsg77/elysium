@@ -54,7 +54,6 @@ locals {
     "coder.workspace_id"     = data.coder_workspace.me.id
     "coder.owner"            = data.coder_workspace_owner.me.id
   }
-  image = "lscr.io/linuxserver/chromium:3444baf2-ls70"
 }
 
 resource "coder_agent" "main" {
@@ -184,8 +183,10 @@ resource "kubernetes_deployment_v1" "browser" {
           }
         }
         container {
-          name  = "chromium"
-          image = local.image
+          name = "chromium"
+          # Keep the literal here for Renovate's Terraform manager. LinuxServer resets build numbers.
+          image             = "lscr.io/linuxserver/chromium:latest@sha256:0f5eaa917f8fbe5cfbf828f7e3951668babf4d9995aa851020d9cbeda31e8bfb"
+          image_pull_policy = "IfNotPresent"
           lifecycle {
             pre_stop {
               exec {
@@ -236,8 +237,10 @@ resource "coder_metadata" "browser" {
   count       = data.coder_workspace.me.start_count
   resource_id = kubernetes_deployment_v1.browser[0].id
   item {
-    key   = "Image"
-    value = local.image
+    key = "Image"
+    value = one([
+      for c in kubernetes_deployment_v1.browser[0].spec[0].template[0].spec[0].container : c.image if c.name == "chromium"
+    ])
   }
   item {
     key   = "Profile"
