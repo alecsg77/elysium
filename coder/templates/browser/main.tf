@@ -177,6 +177,15 @@ resource "kubernetes_deployment_v1" "browser" {
             name  = "HOME"
             value = "/tmp"
           }
+          # Coder SSH needs a user and shell for the numeric UID absent from Alpine's passwd file.
+          env {
+            name  = "USER"
+            value = "coder"
+          }
+          env {
+            name  = "SHELL"
+            value = "/bin/sh"
+          }
           security_context {
             run_as_user                = local.exchange_uid
             allow_privilege_escalation = false
