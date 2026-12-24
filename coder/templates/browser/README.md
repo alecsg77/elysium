@@ -10,7 +10,7 @@ This proof of concept runs LinuxServer Chromium with Selkies in one Kubernetes
 pod per workspace. Use a separate workspace for each test identity.
 
 > [!WARNING]
-> Use synthetic data only. The upstream launcher uses basic password storage.
+> Use synthetic data only. Cookies and existing credentials can persist.
 > Anyone with workspace terminal or port-forward
 > access can control the browser. Do not sign in, share ports, or use real cookies.
 
@@ -35,6 +35,11 @@ Before starting LinuxServer's init process, the container removes the standalone
 `--no-sandbox` argument from `wrapped-chromium` in its ephemeral filesystem.
 Startup fails if the wrapper is missing or still contains that flag. This
 preserves the desktop integration and leaves the persistent profile untouched.
+
+`HARDEN_DESKTOP` restricts desktop terminals, privilege escalation and
+Selkies commands, printing and file transfers. The Coder agent runs separately.
+Machine policies disable saving new passwords and Google browser sync on
+every start. They do not erase existing passwords or block website logins.
 
 Stopping the workspace removes the deployment and preserves the PVC. Deleting
 the workspace deletes the PVC. A site can expire a login independently of the
@@ -83,7 +88,9 @@ the LinuxServer image.
    to the pod IP. Open Chromium from the workspace. Check `chrome://sandbox`
    for PID and network namespaces and Seccomp-BPF. Verify the renderer
    processes have no `--no-sandbox` flag and report `Seccomp: 2` in
-   `/proc/<pid>/status`. Visit an approved test page and create a
+   `/proc/<pid>/status`. In `chrome://policy`, check that
+   `PasswordManagerEnabled=false` and `SyncDisabled=true` are mandatory
+   machine policies with status OK. Visit an approved test page and create a
    disposable bookmark. Keep the browser open.
 2. From a trusted client authenticated to Coder, run
    `coder port-forward <workspace> --tcp 127.0.0.1:19222:9222`.

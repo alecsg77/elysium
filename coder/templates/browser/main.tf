@@ -225,6 +225,10 @@ resource "kubernetes_deployment_v1" "browser" {
               echo "Unsupported Chromium launcher: sandbox disabled" >&2
               exit 1
             fi
+            policies=/etc/chromium/policies/managed
+            mkdir -p "$policies"
+            printf '%s\n' '{"PasswordManagerEnabled":false,"SyncDisabled":true}' > "$policies/workspace.json"
+            chmod 0644 "$policies/workspace.json"
             exec /init
           EOT
           ]
@@ -238,6 +242,10 @@ resource "kubernetes_deployment_v1" "browser" {
           env {
             name  = "PUID"
             value = tostring(local.exchange_uid)
+          }
+          env {
+            name  = "HARDEN_DESKTOP"
+            value = "true"
           }
           env {
             name  = "SELKIES_ADDR"
