@@ -16,11 +16,10 @@ pod per workspace. Use a separate workspace for each test identity.
 
 ## Prerequisites
 
-The Coder deployment needs wildcard app routing, an enforcing Kubernetes network
-policy implementation and a default storage class. Verify that Flux has applied
-the coder-browser ingress policy in the workspace namespace **before** creating a
-workspace. Without it other pods could connect directly to Selkies. The policy
-does not restrict outbound traffic or host access.
+The Coder deployment needs wildcard app routing and a default storage class.
+Selkies listens on the pod network without authentication. The owner restriction
+applies only through the Coder proxy. Use only in a trusted test namespace.
+This template does not install a NetworkPolicy or restrict egress.
 
 ## Architecture
 

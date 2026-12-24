@@ -5,7 +5,6 @@ namespace: coder
 
 resources:
   - namespace.yaml
-  - browser-network-policy.yaml
   - ../../base/coder
   - sealed-secrets.yaml
   - tls-certificate.yaml
