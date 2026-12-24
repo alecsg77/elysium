@@ -100,7 +100,10 @@ Verify the CDP browser version, a file round trip, and both cold and already-run
 workspace behavior. Closing the tunnel should stop only a cold start. On a
 connection failure check workspace status in Coder before retrying.
 
-Access tokens renew on demand within five minutes of expiry. The gateway serializes
+Access tokens renew on demand within five minutes of expiry. The built-in s6
+supervisor checks every six hours and rotates idle grants after seven days.
+The deployment must allow refresh tokens to live longer than this interval.
+An outage past refresh expiry requires reauthorization. The gateway serializes
 refreshes and atomically saves the rotated grant in `/opt/data/.coder-browser/grant.json`
 with private permissions. Verify a later CLI operation succeeds after expiry and
 after a pod replacement. Never print the grant. A consumed bootstrap token cannot

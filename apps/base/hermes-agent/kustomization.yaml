@@ -9,6 +9,7 @@ configMapGenerator:
   - name: hermes-coder-browser
     files:
       - coder-browser=coder-browser.py
+      - coder-renew=coder-renew.sh
       - SKILL.md=coder-browser.md
     options:
       annotations:

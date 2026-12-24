@@ -45,6 +45,22 @@ class BrowserTest(unittest.TestCase):
                 token(url)
             self.assertEqual(json.loads(path.read_text())["refresh"], "last")
 
+    def test_idle_renewal_survives_restart(self):
+        url = "https://coder.invalid"
+        with patch("requests.post") as post, patch("time.time", return_value=1000) as clock:
+            post.return_value.status_code = 200
+            post.return_value.json.return_value = dict(
+                access_token="fixture", refresh_token="rotated", expires_in=3600)
+            self.helper["access_token"](url, idle=True)
+            (self.root / "refresh-token").unlink()
+            clock.return_value += 6 * 3600
+            self.helper["access_token"](url, idle=True)
+            post.assert_called_once()
+            clock.return_value += 7 * 86400
+            self.helper["access_token"](url, idle=True)
+            self.assertEqual(post.call_count, 2)
+            self.assertEqual(post.call_args.kwargs["data"]["refresh_token"], "rotated")
+
     def test_owner_and_template(self):
         for owner, template in [("other", "browser"), ("fixture", "development")]:
             self.env["coder"] = Mock(return_value=json.dumps([
@@ -60,6 +76,27 @@ class BrowserTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             with self.helper["active_browser"]("test"):
                 self.fail("A stale marker must not permit operations")
+
+    def test_disconnect_stops_only_own_build(self):
+        for cold, replaced in [(False, False), (True, False), (True, True)]:
+            with self.subTest(cold=cold, replaced=replaced):
+                current = ("id", "active", "running")
+                states = [("id", "old", "stopped"), current] if cold else [current]
+                states.append(("id", "replacement", "running") if replaced else current)
+                self.env["workspace"] = Mock(side_effect=states)
+                process = Mock()
+                process.poll.side_effect = [None, None, 1, 1]
+                self.env["coder"] = Mock(return_value=process)
+                with patch("requests.Session") as session:
+                    response = session.return_value.__enter__.return_value.get.return_value
+                    response.status_code = 200
+                    response.json.return_value = {"webSocketDebuggerUrl": "ws://localhost"}
+                    with self.assertRaisesRegex(RuntimeError, "disconnected"):
+                        self.helper["connect"]("test")
+                actions = [c.args[0] for c in self.env["coder"].call_args_list]
+                self.assertEqual("start" in actions, cold)
+                self.assertEqual("stop" in actions, cold and not replaced)
+                self.assertFalse((self.root / "active").exists())
 
     def test_transfer_boundaries(self):
         transfer = self.helper["transfer"]

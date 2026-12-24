@@ -31,7 +31,7 @@ def read(directory, name):
     return value
 
 
-def access_token(url):
+def access_token(url, *, idle=False):
     client = read(SETTINGS, "coder-client-id")
     if urlsplit(url).scheme != "https":
         raise RuntimeError("Coder requires HTTPS")
@@ -42,7 +42,10 @@ def access_token(url):
         if grant and (grant["client"] != client or grant["url"] != url):
             raise RuntimeError("Reauthorize the changed Coder client before use")
         now = time.time()
-        if grant.get("expires", 0) > now + 300:
+        # A long pause between tasks must not let the refresh grant expire.
+        if idle and grant.get("renew_after", 0) > now:
+            return
+        if not idle and grant.get("expires", 0) > now + 300:
             return grant["access"]
         response = requests.post(url + "/oauth2/tokens", data={
             "grant_type": "refresh_token", "client_id": client,
@@ -55,7 +58,7 @@ def access_token(url):
         if not result.get("access_token") or not result.get("refresh_token") or int(result["expires_in"]) <= 0:
             raise RuntimeError("Invalid OAuth response")
         with tempfile.NamedTemporaryFile(mode="w", dir=STATE, delete=False) as tmp:
-            json.dump(dict(client=client, url=url, access=result["access_token"],
+            json.dump(dict(client=client, url=url, renew_after=now + 7 * 86400, access=result["access_token"],
                            refresh=result["refresh_token"], expires=now + int(result["expires_in"])), tmp)
             tmp.flush()
             os.fsync(tmp.fileno())
@@ -86,7 +89,7 @@ def workspace(name):
     for row in rows:
         if (row["name"] == name and row["owner_name"] == read(SETTINGS, "coder-owner")
                 and row["template_name"] == "browser"):
-            return row["id"], row["latest_build"]["status"]
+            return row["id"], row["latest_build"]["id"], row["latest_build"]["status"]
     raise RuntimeError("Expected a browser workspace owned by the configured identity")
 
 
@@ -98,8 +101,9 @@ def active_browser(name):
             fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
         except BlockingIOError:
             active = STATE / "active"
-            if active.exists() and active.read_text() == name:
-                yield active
+            session = json.loads(active.read_text()) if active.exists() else {}
+            if session.get("name") == name:
+                yield active, session
                 return
         raise RuntimeError("No matching active browser")
 
@@ -109,11 +113,14 @@ def connect(name):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         active = STATE / "active"
         active.unlink(missing_ok=True)
-        uid, status = workspace(name)
+        uid, build, status = workspace(name)
         if status not in ("running", "stopped"):
             raise RuntimeError(f"Workspace is {status}")
         if status == "stopped":
             coder("start", name, "-y", stdout=subprocess.DEVNULL)
+            started_uid, build, current = workspace(name)
+            if started_uid != uid or current != "running":
+                raise RuntimeError("Unexpected workspace after start")
         process = None
         try:
             process = coder("port-forward", "--disable-autostart", name, "--tcp",
@@ -134,7 +141,7 @@ def connect(name):
                     raise RuntimeError("CDP did not become ready")
             if process.poll() is not None:
                 raise RuntimeError("CDP tunnel exited")
-            active.write_text(name)
+            active.write_text(json.dumps(dict(name=name, uid=uid, build=build)))
             print(f"Connected to {name}", flush=True)
             deadline = time.monotonic() + 1800
             while active.exists() and time.monotonic() < deadline:
@@ -150,7 +157,8 @@ def connect(name):
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
-            if status == "stopped" and workspace(name) == (uid, "running"):
+            # A user may have restarted the same workspace during handoff.
+            if status == "stopped" and workspace(name) == (uid, build, "running"):
                 coder("stop", name, "-y", stdout=subprocess.DEVNULL)
 
 
@@ -182,18 +190,28 @@ def transfer(name, action, local, filename):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["connect", "status", "close", "upload", "download", "cdp"])
-    parser.add_argument("workspace")
+    parser.add_argument("action", choices=["connect", "status", "close", "upload", "download", "cdp", "renew"])
+    parser.add_argument("workspace", nargs="?")
     parser.add_argument("file", nargs="?", type=Path)
     parser.add_argument("name", nargs="?")
     args = parser.parse_args()
     os.umask(0o077)
     STATE.mkdir(mode=0o700, exist_ok=True)
+    if args.action == "renew":
+        access_token(read(SETTINGS, "coder-url").rstrip("/"), idle=True)
+        return
     name = args.workspace
+    if not name:
+        parser.error("Supply the workspace name")
     if args.action == "connect":
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
         return connect(name)
-    with active_browser(name) as active:
+    if args.action in ("upload", "download") and not args.file:
+        parser.error("Supply the local file and optionally a remote basename")
+    with active_browser(name) as (active, session):
+        if args.action != "close":
+            if workspace(name) != (session["uid"], session["build"], "running"):
+                raise RuntimeError("Workspace changed, close the session and reconnect")
         operate(args, active)
 
 
@@ -214,8 +232,6 @@ def operate(args, active):
         request = json.load(sys.stdin)
         print(browser_cdp(request["method"], request.get("params"), target_id=request.get("target_id")))
     else:
-        if not args.file:
-            parser.error("Supply the local file and optionally a remote basename")
         transfer(name, args.action, args.file, args.name or args.file.name)
 
 
