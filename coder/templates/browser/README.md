@@ -10,13 +10,15 @@ This proof of concept runs LinuxServer Chromium with Selkies in one Kubernetes
 pod per workspace. Use a separate workspace for each test identity.
 
 > [!WARNING]
-> Use synthetic data only. The upstream launcher disables the Chromium sandbox
-> and uses basic password storage. Anyone with workspace terminal or port-forward
+> Use synthetic data only. The upstream launcher uses basic password storage.
+> Anyone with workspace terminal or port-forward
 > access can control the browser. Do not sign in, share ports, or use real cookies.
 
 ## Prerequisites
 
 The Coder deployment needs wildcard app routing and a default storage class.
+The runtime must allow Chromium to create unprivileged user namespaces and
+install its seccomp filters. Check this again after runtime policy changes.
 Use a trusted test namespace. Selkies and CDP trust processes inside the pod.
 This template does not install a NetworkPolicy or restrict egress.
 
@@ -28,6 +30,11 @@ automatically mounts a Kubernetes service account token. The Coder agent proxies
 the owner-only desktop on pod loopback. No Kubernetes Service or Ingress is
 created. Selkies (3000 and 3001) and CDP (9222) bind to loopback without
 their own authentication. Verify all three listeners after image updates.
+
+Before starting LinuxServer's init process, the container removes the standalone
+`--no-sandbox` argument from `wrapped-chromium` in its ephemeral filesystem.
+Startup fails if the wrapper is missing or still contains that flag. This
+preserves the desktop integration and leaves the persistent profile untouched.
 
 Stopping the workspace removes the deployment and preserves the PVC. Deleting
 the workspace deletes the PVC. A site can expire a login independently of the
@@ -49,7 +56,10 @@ the LinuxServer image.
 ## Acceptance test
 
 1. Verify the desktop and CDP respond on loopback and refuse connections
-   to the pod IP. Open Chromium from the workspace. Visit an approved test page and create a
+   to the pod IP. Open Chromium from the workspace. Check `chrome://sandbox`
+   for PID and network namespaces and Seccomp-BPF. Verify the renderer
+   processes have no `--no-sandbox` flag and report `Seccomp: 2` in
+   `/proc/<pid>/status`. Visit an approved test page and create a
    disposable bookmark. Keep the browser open.
 2. From a trusted client authenticated to Coder, run
    `coder port-forward <workspace> --tcp 127.0.0.1:19222:9222`.

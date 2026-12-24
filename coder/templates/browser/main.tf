@@ -187,6 +187,19 @@ resource "kubernetes_deployment_v1" "browser" {
           # Keep the literal here for Renovate's Terraform manager. LinuxServer resets build numbers.
           image             = "lscr.io/linuxserver/chromium:latest@sha256:0f5eaa917f8fbe5cfbf828f7e3951668babf4d9995aa851020d9cbeda31e8bfb"
           image_pull_policy = "IfNotPresent"
+          # Both desktop autostart and the menu use this wrapper. Patch only the
+          # ephemeral container layer, before s6 starts any desktop processes.
+          command = ["sh", "-ec", <<-EOT
+            launcher=/usr/bin/wrapped-chromium
+            test -x "$launcher"
+            sed -i '/^[[:space:]]*--no-sandbox[[:space:]]*\\$/d' "$launcher"
+            if grep -q -- '--no-sandbox' "$launcher"; then
+              echo "Unsupported Chromium launcher: sandbox disabled" >&2
+              exit 1
+            fi
+            exec /init
+          EOT
+          ]
           lifecycle {
             pre_stop {
               exec {
