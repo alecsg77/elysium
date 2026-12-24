@@ -62,3 +62,49 @@ provisioning a fresh claim and signing in again, with loss of the existing
 memory and sessions. Follow the
 [backup and restore contract](../../../docs/runbooks/backup-and-restore.md)
 before storing data that needs a recovery guarantee.
+
+## Coder browser integration
+
+The deployment copies the pinned Coder CLI and the `coder-browser` skill into a
+read-only runtime directory on each rollout. A fresh pod needs no package installs.
+Hermes loads the skill via `skills.external_dirs`. The gateway's default browser
+configuration stays unchanged. No new Service, ingress, ServiceAccount token or
+network policy is required.
+
+### Provisioning
+
+1. Use a dedicated Coder member with no administrative roles. Only provision
+   disposable workspaces from the `browser` template for that user. The helper checks
+   owner and template as an additional guard. A shared Hermes gateway is one trust
+   boundary. Any process running as Hermes can access the OAuth grant and the
+   active browser. Do not mix unrelated trust domains or grant personal tokens.
+2. Register a confidential Coder OAuth client restricted to workspace access and
+   operation. Start with `coder:workspaces.access coder:workspaces.operate`.
+   Check the effective scope at consent. Do not fall back to `coder:all`.
+   Add the public `coder-client-id` literal next to `coder-owner` in the
+   overlay's `hermes-agent-config`. Use the dedicated user's authorization
+   code grant with state and PKCE. Keep the client secret and initial refresh
+   token out of command history and Git.
+3. Seal the two private fields as `client-secret` and `refresh-token` for
+   `ai/hermes-coder-access` following the [secret procedure](../../../docs/security/secret-management.md).
+   Include the SealedSecret in this overlay. The optional mount allows the gateway
+   to start before enrollment. Connection attempts fail closed without credentials.
+4. Create workspaces through Coder, one per project. Set a finite autostop TTL
+   to cover abrupt gateway termination. Confirm the operator can reach the
+   owner-only desktop before relying on manual MFA. No per-workspace PR is needed.
+
+### Checks and recovery
+
+Follow the [skill](../../base/hermes-agent/coder-browser.md) on a synthetic workspace.
+Verify the CDP browser version, a file round trip, and both cold and already-running
+workspace behavior. Closing the tunnel should stop only a cold start. On a
+connection failure check workspace status in Coder before retrying.
+
+Access tokens renew on demand within five minutes of expiry. The gateway serializes
+refreshes and atomically saves the rotated grant in `/opt/data/.coder-browser/grant.json`
+with private permissions. Verify a later CLI operation succeeds after expiry and
+after a pod replacement. Never print the grant. A consumed bootstrap token cannot
+recover a lost PVC. To reauthorize, stop browser activity, revoke the old grant,
+seal a fresh seed and retire the stale cache under supervised maintenance.
+Rollback via a Git revert and revoke the dedicated grant in Coder. Check for any
+running workspaces and preserve the existing Hermes PVC.

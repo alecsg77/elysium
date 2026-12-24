@@ -13,6 +13,10 @@ memory:
   memory_enabled: true
   user_profile_enabled: true
 
+skills:
+  external_dirs:
+    - /opt/coder-client/skills
+
 webapp:
   enabled: true
   host: 0.0.0.0
