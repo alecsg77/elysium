@@ -40,6 +40,26 @@ Stopping the workspace removes the deployment and preserves the PVC. Deleting
 the workspace deletes the PVC. A site can expire a login independently of the
 profile. The stop hook requests a clean Chromium exit. On startup the init container removes stale Chromium lock symlinks from the dedicated profile.
 
+## File exchange
+
+Each pod has one 256 MiB memory-backed `emptyDir` shared by both directions.
+Only the init container mounts its root. The agent and browser user share a
+numeric UID so private files are readable. Separate subpath mounts enforce
+the write direction. The agent has no profile mount.
+
+- Stream an approved file to `/exchange/uploads` via `coder ssh` without a
+  terminal. Chromium reads it through a file input using CDP
+  `DOM.setFileInputFiles`.
+- Set CDP `Browser.setDownloadBehavior` to allow downloads into
+  `/exchange/downloads` for the transfer. Restore the default afterwards.
+  Wait for completion, then retrieve the expected file via the agent's
+  read-only mount. Check size and type, reject links and verify the checksum.
+
+Use unique names and trusted paths. Treat downloaded content as untrusted.
+The directories survive a container restart and disappear with the pod.
+Copy out any required documents before workspace stop or autostop.
+Browser history and copies saved elsewhere in the profile can persist.
+
 ## Updates
 
 Renovate's Terraform manager reads the literal Chromium image in the pod
@@ -69,5 +89,8 @@ the LinuxServer image.
    before resuming. Stop the tunnel when finished.
 4. Stop and start the workspace. Confirm the bookmark persists and the tunnel
    reconnects. A second workspace must not have the bookmark.
-5. Before any real use, validate renderer sandboxing, credential handling,
+5. Upload a synthetic PDF to a local test form, download the response and
+   compare its SHA-256 with the original. Check the reverse writes fail on
+   both mounts and the directories are empty after a stop and start.
+6. Before any real use, validate renderer sandboxing, credential handling,
    workspace permissions, port sharing restrictions and an exclusive handoff.

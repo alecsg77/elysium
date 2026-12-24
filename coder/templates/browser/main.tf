@@ -48,7 +48,9 @@ data "coder_parameter" "disk" {
 }
 
 locals {
-  name = "browser-${data.coder_workspace.me.id}"
+  # Chromium may create mode 0600 downloads. Direction is enforced by read-only mounts.
+  exchange_uid = 911
+  name         = "browser-${data.coder_workspace.me.id}"
   labels = {
     "app.kubernetes.io/name" = "coder-browser"
     "coder.workspace_id"     = data.coder_workspace.me.id
@@ -136,9 +138,10 @@ resource "kubernetes_deployment_v1" "browser" {
         # The upstream launcher only cleans its default profile. A replacement
         # pod has no live browser sharing this workspace's single-writer PVC.
         init_container {
-          name  = "profile-locks"
+          name  = "prepare-browser"
           image = "alpine:3.23"
           command = ["sh", "-ec", <<-EOT
+            mkdir -p -m 700 /exchange/uploads /exchange/downloads
             test ! -L /config/browser-profile
             for name in SingletonLock SingletonCookie SingletonSocket; do
               file="/config/browser-profile/$name"
@@ -147,7 +150,7 @@ resource "kubernetes_deployment_v1" "browser" {
           EOT
           ]
           security_context {
-            run_as_user                = 911
+            run_as_user                = local.exchange_uid
             allow_privilege_escalation = false
             capabilities {
               drop = ["ALL"]
@@ -156,6 +159,10 @@ resource "kubernetes_deployment_v1" "browser" {
           volume_mount {
             name       = "profile"
             mount_path = "/config"
+          }
+          volume_mount {
+            name       = "exchange"
+            mount_path = "/exchange"
           }
         }
         container {
@@ -171,7 +178,7 @@ resource "kubernetes_deployment_v1" "browser" {
             value = "/tmp"
           }
           security_context {
-            run_as_user                = 1000
+            run_as_user                = local.exchange_uid
             allow_privilege_escalation = false
             capabilities {
               drop = ["ALL"]
@@ -179,7 +186,19 @@ resource "kubernetes_deployment_v1" "browser" {
           }
           resources {
             requests = { cpu = "50m", memory = "64Mi" }
-            limits   = { memory = "256Mi" }
+            # Memory-backed uploads count against the writing container.
+            limits = { memory = "512Mi" }
+          }
+          volume_mount {
+            name       = "exchange"
+            sub_path   = "uploads"
+            mount_path = "/exchange/uploads"
+          }
+          volume_mount {
+            name       = "exchange"
+            sub_path   = "downloads"
+            mount_path = "/exchange/downloads"
+            read_only  = true
           }
         }
         container {
@@ -208,6 +227,10 @@ resource "kubernetes_deployment_v1" "browser" {
             }
           }
           env {
+            name  = "PUID"
+            value = tostring(local.exchange_uid)
+          }
+          env {
             name  = "SELKIES_ADDR"
             value = "127.0.0.1"
           }
@@ -224,6 +247,17 @@ resource "kubernetes_deployment_v1" "browser" {
             mount_path = "/config"
           }
           volume_mount {
+            name       = "exchange"
+            sub_path   = "uploads"
+            mount_path = "/exchange/uploads"
+            read_only  = true
+          }
+          volume_mount {
+            name       = "exchange"
+            sub_path   = "downloads"
+            mount_path = "/exchange/downloads"
+          }
+          volume_mount {
             name       = "shm"
             mount_path = "/dev/shm"
           }
@@ -232,6 +266,13 @@ resource "kubernetes_deployment_v1" "browser" {
           name = "profile"
           persistent_volume_claim {
             claim_name = kubernetes_persistent_volume_claim_v1.profile.metadata[0].name
+          }
+        }
+        volume {
+          name = "exchange"
+          empty_dir {
+            medium     = "Memory"
+            size_limit = "256Mi"
           }
         }
         volume {
