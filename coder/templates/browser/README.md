@@ -31,7 +31,7 @@ created. CDP is a loopback listener without its own authentication.
 
 Stopping the workspace removes the deployment and preserves the PVC. Deleting
 the workspace deletes the PVC. A site can expire a login independently of the
-profile. Close Chromium cleanly before stopping to reduce the risk of lost state.
+profile. The stop hook requests a clean Chromium exit. On startup the init container removes stale Chromium lock symlinks from the dedicated profile.
 
 ## Acceptance test
 

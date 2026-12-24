@@ -133,6 +133,32 @@ resource "kubernetes_deployment_v1" "browser" {
         automount_service_account_token  = false
         enable_service_links             = false
         termination_grace_period_seconds = 45
+        hostname                         = local.name
+        # The upstream launcher only cleans its default profile. A replacement
+        # pod has no live browser sharing this workspace's single-writer PVC.
+        init_container {
+          name  = "profile-locks"
+          image = "alpine:3.23"
+          command = ["sh", "-ec", <<-EOT
+            test ! -L /config/browser-profile
+            for name in SingletonLock SingletonCookie SingletonSocket; do
+              file="/config/browser-profile/$name"
+              if test -L "$file"; then unlink "$file"; fi
+            done
+          EOT
+          ]
+          security_context {
+            run_as_user                = 911
+            allow_privilege_escalation = false
+            capabilities {
+              drop = ["ALL"]
+            }
+          }
+          volume_mount {
+            name       = "profile"
+            mount_path = "/config"
+          }
+        }
         container {
           name    = "agent"
           image   = "alpine:3.23"
@@ -160,6 +186,20 @@ resource "kubernetes_deployment_v1" "browser" {
         container {
           name  = "chromium"
           image = local.image
+          lifecycle {
+            pre_stop {
+              exec {
+                command = ["sh", "-c", <<-EOT
+                  pkill -TERM -o -x chromium || exit 0
+                  for i in $(seq 1 25); do
+                    test -L /config/browser-profile/SingletonLock || exit 0
+                    sleep 1
+                  done
+                EOT
+                ]
+              }
+            }
+          }
           env {
             name  = "CHROME_CLI"
             value = "--remote-debugging-port=9222 --user-data-dir=/config/browser-profile --no-first-run about:blank"
