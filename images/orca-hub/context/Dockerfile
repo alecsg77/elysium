@@ -11,8 +11,8 @@ RUN asset=orca-server-linux-x64.tar.gz \
     && tar -xzf "$asset" --strip-components=1 -C server \
     && test -x server/bin/orca-ide
 
-ARG CODER_VERSION=2.40.3
-ARG CODER_SHA256=8eeac81e084bf686bbb6a49c520b75270d760cb23d8c80f095ba5c9600cf0f4e
+ARG CODER_VERSION=2.40.4
+ARG CODER_SHA256=37dca976518546702595ae758dbdb9620fcb95ab62ee7951bc0efda009dd3d8a
 RUN asset="coder_${CODER_VERSION}_linux_amd64.tar.gz" \
     && curl -fsSL "https://github.com/coder/coder/releases/download/v${CODER_VERSION}/$asset" -o "$asset" \
     && printf '%s  %s\n' "$CODER_SHA256" "$asset" | sha256sum --check --strict \
