@@ -106,13 +106,19 @@ resource "kubernetes_persistent_volume_claim_v1" "profile" {
 
 resource "kubernetes_deployment_v1" "browser" {
   count = data.coder_workspace.me.start_count
+  # A cold pull of the desktop image can exceed the default ten minutes.
+  timeouts {
+    create = "30m"
+    update = "30m"
+  }
   metadata {
     name      = local.name
     namespace = var.namespace
     labels    = local.labels
   }
   spec {
-    replicas = 1
+    replicas                  = 1
+    progress_deadline_seconds = 1500
     strategy {
       type = "Recreate"
     }
