@@ -34,6 +34,7 @@ configMapGenerator:
   - name: hermes-agent-config
     files:
       - config.yaml=hermes-agent-config.yaml
+      - managed.yaml=hermes-agent-managed.yaml
     literals:
       - oidc-issuer=https://idp.${ts_net}
       - webapp-hostname=hermes.${ts_net}

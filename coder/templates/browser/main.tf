@@ -62,6 +62,13 @@ resource "coder_agent" "main" {
   os   = "linux"
   arch = "amd64"
   dir  = "/tmp"
+  display_apps {
+    vscode                 = false
+    vscode_insiders        = false
+    ssh_helper             = true
+    port_forwarding_helper = true
+    web_terminal           = true
+  }
   metadata {
     key          = "cdp"
     display_name = "Chromium CDP"

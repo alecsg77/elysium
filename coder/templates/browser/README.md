@@ -24,8 +24,12 @@ This template does not install a NetworkPolicy or restrict egress.
 
 ## Architecture
 
-The Coder agent runs in its own container. The Chromium container mounts the
-profile PVC at `/config` and uses a memory-backed `/dev/shm`. Neither container
+The Coder agent runs in its own container. The app bar shows Chromium,
+the web terminal, SSH and port forwarding. Only the VS Code and VS Code
+Insiders shortcuts are hidden. No IDE server or file manager is installed.
+
+The Chromium container mounts the profile PVC at `/config` and uses a
+memory-backed `/dev/shm`. Neither container
 automatically mounts a Kubernetes service account token. The Coder agent proxies
 the owner-only desktop on pod loopback. No Kubernetes Service or Ingress is
 created. Selkies (3000 and 3001) and CDP (9222) bind to loopback without
