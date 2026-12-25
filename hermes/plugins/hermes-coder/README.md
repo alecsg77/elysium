@@ -4,7 +4,8 @@ Install separately from the gateway. The [Coder skill](skills/coder/SKILL.md)
 uses the remote Coder MCP server directly. The optional
 [browser skill](skills/coder-browser/SKILL.md) adds a conversation-bound
 `coder_browser` tool, a local tunnel and an idle refresh task. Neither mode
-changes the default browser. Use synthetic data during commissioning.
+changes the default browser. Keep the optional toolset named `coder-browser`.
+Hermes reserves the bare `coder` alias for the MCP server in this profile. Use synthetic data during commissioning.
 
 ## Install
 

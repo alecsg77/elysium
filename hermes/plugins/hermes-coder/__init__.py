@@ -151,7 +151,7 @@ def register(ctx):
     if not (bridge.STATE / "grant.json").is_file():
         return
     browser = Browser(home)
-    ctx.register_tool(name="coder_browser", toolset="coder", schema=SCHEMA, handler=browser.handle)
+    ctx.register_tool(name="coder_browser", toolset="coder-browser", schema=SCHEMA, handler=browser.handle)
     ctx.register_skill("coder-browser", ROOT / "skills/coder-browser/SKILL.md",
                        description="Operate a named Coder browser and exchange documents safely.")
     ctx.on_unload(browser.unload)
