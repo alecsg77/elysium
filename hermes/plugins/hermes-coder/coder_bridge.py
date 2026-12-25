@@ -1,25 +1,21 @@
-#!/opt/hermes/.venv/bin/python -I
-"""Single active Coder browser for the Hermes gateway. Never print OAuth grants."""
-import argparse
+"""Portable Coder CLI bridge. Keep one lease per runtime and one writer per grant."""
 from contextlib import contextmanager
 import fcntl
 import json
 import os
 from pathlib import Path
 import re
-import signal
 import subprocess
-import sys
 import tempfile
 import time
 from urllib.parse import urlsplit
 
 import requests
 
-SETTINGS = Path("/etc/hermes-coder")
-SEED = Path("/var/run/hermes-coder")
-STATE = Path("/opt/data/.coder-browser")
-CODER = "/opt/coder-client/coder"
+SETTINGS = Path(os.environ.get("CODER_BRIDGE_SETTINGS", "/etc/hermes-coder"))
+SEED = Path(os.environ.get("CODER_BRIDGE_SEED", "/var/run/hermes-coder"))
+STATE = Path(os.environ.get("CODER_BRIDGE_STATE", Path.home() / ".coder-browser"))
+CODER = os.environ.get("CODER_BRIDGE_CLI", "/opt/coder-client/coder")
 ENDPOINT = "http://127.0.0.1:19222"
 MAX_BYTES = 64 * 1024 * 1024
 
@@ -32,6 +28,7 @@ def read(directory, name):
 
 
 def access_token(url, *, idle=False):
+    STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
     client = read(SETTINGS, "coder-client-id")
     if urlsplit(url).scheme != "https":
         raise RuntimeError("Coder requires HTTPS")
@@ -70,57 +67,65 @@ def coder(*args, tunnel=False, **kwargs):
     url = read(SETTINGS, "coder-url").rstrip("/")
     env = {"HOME": str(STATE), "PATH": os.defpath, "CODER_URL": url,
            "CODER_SESSION_TOKEN": access_token(url)}
-    # Avoid exposing other Hermes credentials to the CLI or printing its environment.
+    # Avoid exposing other host credentials to the CLI or printing its environment.
     command = [CODER, *args]
     if tunnel:
         return subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    result = subprocess.run(command, env=env, check=False, timeout=180, **kwargs)
+    result = subprocess.run(command, stderr=subprocess.DEVNULL, env=env, check=False, timeout=180, **kwargs)
     if result.returncode:
         raise RuntimeError(f"Coder {args[0]} failed ({result.returncode})")
     return result.stdout
 
 
-def workspace(name):
+def workspace(name, template="browser"):
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}", name):
         raise RuntimeError("Specify a workspace name without an owner")
     rows = json.loads(coder("list", "--search", f"owner:me name:{name}", "-o", "json",
                             stdout=subprocess.PIPE))
     for row in rows:
         if (row["name"] == name and row["owner_name"] == read(SETTINGS, "coder-owner")
-                and row["template_name"] == "browser"):
+                and row["template_name"] == template):
             return row["id"], row["latest_build"]["id"], row["latest_build"]["status"]
-    raise RuntimeError("Expected a browser workspace owned by the configured identity")
+    raise RuntimeError("Expected the requested workspace and template owned by the configured identity")
+
+
+def transition(name, uid, action):
+    # The interactive CLI also queries organization membership. The build API
+    # accepts existing parameters with only workspace access + operation.
+    target = {"start": "running", "stop": "stopped"}[action]
+    url = read(SETTINGS, "coder-url").rstrip("/")
+    response = requests.post(f"{url}/api/v2/workspaces/{uid}/builds",
+                             headers={"Coder-Session-Token": access_token(url)},
+                             json={"transition": action}, timeout=20, allow_redirects=False)
+    if response.status_code != 201:
+        raise RuntimeError(f"Coder {action} failed (HTTP {response.status_code})")
+    build = response.json()["id"]
+    deadline = time.monotonic() + 180
+    while time.monotonic() < deadline:
+        current, latest, status = workspace(name)
+        if (current, latest) != (uid, build) or status in ("failed", "canceled", "deleted"):
+            raise RuntimeError("Workspace build changed or failed")
+        if status == target:
+            return build
+        time.sleep(2)
+    raise RuntimeError("Workspace build timed out")
+
+
+def renew():
+    access_token(read(SETTINGS, "coder-url").rstrip("/"), idle=True)
 
 
 @contextmanager
-def active_browser(name):
-    # A previous pod can leave state on the PVC but cannot hold a kernel lock.
-    with (STATE / "tunnel.lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        except BlockingIOError:
-            active = STATE / "active"
-            session = json.loads(active.read_text()) if active.exists() else {}
-            if session.get("name") == name:
-                yield active, session
-                return
-        raise RuntimeError("No matching active browser")
-
-
 def connect(name):
+    STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (STATE / "tunnel.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        active = STATE / "active"
-        active.unlink(missing_ok=True)
         uid, build, status = workspace(name)
         if status not in ("running", "stopped"):
             raise RuntimeError(f"Workspace is {status}")
         if status == "stopped":
-            coder("start", name, "-y", stdout=subprocess.DEVNULL)
-            started_uid, build, current = workspace(name)
-            if started_uid != uid or current != "running":
-                raise RuntimeError("Unexpected workspace after start")
+            build = transition(name, uid, "start")
         process = None
         try:
             process = coder("port-forward", "--disable-autostart", name, "--tcp",
@@ -141,15 +146,8 @@ def connect(name):
                     raise RuntimeError("CDP did not become ready")
             if process.poll() is not None:
                 raise RuntimeError("CDP tunnel exited")
-            active.write_text(json.dumps(dict(name=name, uid=uid, build=build)))
-            print(f"Connected to {name}", flush=True)
-            deadline = time.monotonic() + 1800
-            while active.exists() and time.monotonic() < deadline:
-                if process.poll() is not None:
-                    raise RuntimeError("CDP tunnel disconnected")
-                time.sleep(1)
+            yield uid, build, process
         finally:
-            active.unlink(missing_ok=True)
             if process and process.poll() is None:
                 process.terminate()
                 try:
@@ -159,7 +157,27 @@ def connect(name):
                     process.wait()
             # A user may have restarted the same workspace during handoff.
             if status == "stopped" and workspace(name) == (uid, build, "running"):
-                coder("stop", name, "-y", stdout=subprocess.DEVNULL)
+                transition(name, uid, "stop")
+
+
+@contextmanager
+def download_channel():
+    """Keep the CDP client alive so Chromium retains the download directory."""
+    from websockets.sync.client import connect as websocket
+
+    with requests.Session() as client:
+        client.trust_env = False
+        url = client.get(ENDPOINT + "/json/version", timeout=5,
+                         allow_redirects=False).json()["webSocketDebuggerUrl"]
+    if urlsplit(url).netloc != urlsplit(ENDPOINT).netloc or urlsplit(url).scheme != "ws":
+        raise RuntimeError("Unexpected browser endpoint")
+    with websocket(url, proxy=None, open_timeout=5, close_timeout=3) as channel:
+        channel.send(json.dumps({"id": 1, "method": "Browser.setDownloadBehavior",
+                                 "params": {"behavior": "allow", "downloadPath": "/exchange/downloads"}}))
+        reply = json.loads(channel.recv(timeout=5))
+        if reply.get("id") != 1 or "result" not in reply:
+            raise RuntimeError("Cannot configure browser downloads")
+        yield channel
 
 
 def transfer(name, action, local, filename):
@@ -172,8 +190,8 @@ def transfer(name, action, local, filename):
         remote = "/exchange/uploads/" + filename
         with local.open("rb") as source:
             coder(*ssh, f"umask 077; set -C; cat > {remote}", stdin=source)
-        print(remote)
-    else:
+        return remote
+    if action == "download":
         remote = "/exchange/downloads/" + filename
         # Both endpoints refuse overwrites. Limit the stream even if a file grows.
         with local.open("xb") as dest:
@@ -185,62 +203,5 @@ def transfer(name, action, local, filename):
             except BaseException:
                 local.unlink(missing_ok=True)
                 raise
-        print(local)
-
-
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["connect", "status", "close", "upload", "download", "cdp", "renew"])
-    parser.add_argument("workspace", nargs="?")
-    parser.add_argument("file", nargs="?", type=Path)
-    parser.add_argument("name", nargs="?")
-    args = parser.parse_args()
-    os.umask(0o077)
-    STATE.mkdir(mode=0o700, exist_ok=True)
-    if args.action == "renew":
-        access_token(read(SETTINGS, "coder-url").rstrip("/"), idle=True)
-        return
-    name = args.workspace
-    if not name:
-        parser.error("Supply the workspace name")
-    if args.action == "connect":
-        signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
-        return connect(name)
-    if args.action in ("upload", "download") and not args.file:
-        parser.error("Supply the local file and optionally a remote basename")
-    with active_browser(name) as (active, session):
-        if args.action != "close":
-            if workspace(name) != (session["uid"], session["build"], "running"):
-                raise RuntimeError("Workspace changed, close the session and reconnect")
-        operate(args, active)
-
-
-def operate(args, active):
-    name = args.workspace
-    if args.action == "close":
-        active.unlink()
-    elif args.action == "status":
-        print(f"Connected to {name}")
-    elif args.action == "cdp":
-        # Limit the override to this invocation, leaving other Hermes sessions alone.
-        os.environ["BROWSER_CDP_URL"] = ENDPOINT
-        sys.path.insert(0, "/opt/hermes")
-        from tools.browser_cdp_tool import browser_cdp
-        from tools.browser_session_cdp import get_cdp_override_raw
-        if get_cdp_override_raw() != ENDPOINT:
-            raise RuntimeError("Unexpected CDP configuration")
-        request = json.load(sys.stdin)
-        print(browser_cdp(request["method"], request.get("params"), target_id=request.get("target_id")))
-    else:
-        transfer(name, args.action, args.file, args.name or args.file.name)
-
-
-if __name__ == "__main__":
-    try:
-        main()
-    except BlockingIOError:
-        sys.exit("Another browser task is active")
-    except RuntimeError as error:
-        sys.exit(str(error))
-    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
-        sys.exit(f"Browser operation failed: {type(error).__name__}")
+        return str(local)
+    raise ValueError("Unknown transfer direction")

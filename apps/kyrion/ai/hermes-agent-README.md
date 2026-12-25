@@ -75,22 +75,23 @@ before storing data that needs a recovery guarantee.
 
 ## Coder browser integration
 
-The deployment provides the pinned CLI, browser helper and credential renewal
-service. Install the [browser skill](../../../coder/skills/coder-browser/SKILL.md)
-separately in the gateway profile. After the reviewed file is available on main,
-run these commands in the Hermes terminal as the gateway user, using the same
-Hermes home. Review the security scan before accepting installation.
+Flux provides the pinned Coder CLI, settings and a read-only OAuth seed.
+The [hermes-coder plugin](../../../hermes/plugins/hermes-coder) supplies the
+tool, renewal and bundled skills. Install it once in the persistent gateway
+profile after provisioning. Run the following as the gateway user with
+`REVIEWED_SHA` set to the reviewed full Git commit. Review any scan findings
+before enabling. Do not enable unattended updates.
 
 ```bash
-hermes skills install https://raw.githubusercontent.com/alecsg77/elysium/main/coder/skills/coder-browser/SKILL.md
-hermes skills check
-hermes skills update coder-browser
+hermes plugins install alecsg77/elysium/hermes/plugins/hermes-coder --ref "$REVIEWED_SHA" --no-enable
+hermes plugins enable hermes-coder
+hermes plugins idle-tasks hermes-coder
 ```
 
-The first command is for enrollment or recovery. Use the last two to check
-and apply future changes. Review upstream changes before updating. Keep
-the installed skill on the profile PVC. No pod rollout is required for
-skill changes. The default browser configuration stays unchanged.
+Open a fresh conversation after loading the plugin. Confirm the gateway
+has registered the idle task and tool. Restart the gateway if required.
+Do not install the skill separately. Updating the plugin does not change
+the Deployment or require an image build.
 
 ### Provisioning
 
@@ -116,13 +117,15 @@ skill changes. The default browser configuration stays unchanged.
 
 ### Checks and recovery
 
-Follow the [skill](../../../coder/skills/coder-browser/SKILL.md) on a synthetic workspace.
+Follow the [skill](../../../hermes/plugins/hermes-coder/skills/coder-browser/SKILL.md) on a synthetic workspace.
 Verify the CDP browser version, a file round trip, and both cold and already-running
 workspace behavior. Closing the tunnel should stop only a cold start. On a
 connection failure check workspace status in Coder before retrying.
 
-Access tokens renew on demand within five minutes of expiry. The built-in s6
-supervisor checks every six hours and rotates idle grants after seven days.
+Access tokens renew on demand within five minutes of expiry. The plugin registers
+a six-hour housekeeping task with no minimum idle period. The first poll
+is immediately eligible. The task rotates the grant after seven days
+without renewal. Turning off the plugin or gateway stops those checks.
 The deployment must allow refresh tokens to live longer than this interval.
 An outage past refresh expiry requires reauthorization. The gateway serializes
 refreshes and atomically saves the rotated grant in `/opt/data/.coder-browser/grant.json`
@@ -130,5 +133,5 @@ with private permissions. Verify a later CLI operation succeeds after expiry and
 after a pod replacement. Never print the grant. A consumed bootstrap token cannot
 recover a lost PVC. To reauthorize, stop browser activity, revoke the old grant,
 seal a fresh seed and retire the stale cache under supervised maintenance.
-Rollback via a Git revert and revoke the dedicated grant in Coder. Check for any
+Close the session and disable the plugin before a Git rollback. Revoke the dedicated grant in Coder. Check for any
 running workspaces and preserve the existing Hermes PVC.

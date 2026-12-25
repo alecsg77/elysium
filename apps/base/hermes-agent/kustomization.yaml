@@ -4,12 +4,3 @@ kind: Kustomization
 resources:
   - deployment.yaml
   - pvc.yaml
-
-configMapGenerator:
-  - name: hermes-coder-browser
-    files:
-      - coder-browser=coder-browser.py
-      - coder-renew=coder-renew.sh
-    options:
-      annotations:
-        kustomize.toolkit.fluxcd.io/substitute: disabled

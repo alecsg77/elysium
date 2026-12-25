@@ -13,8 +13,8 @@ class BrowserTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.helper = runpy.run_path(str(Path(__file__).with_name("coder-browser.py")))
-        self.env = self.helper["main"].__globals__
+        self.helper = runpy.run_path(str(Path(__file__).with_name("coder_bridge.py")))
+        self.env = self.helper["workspace"].__globals__
         self.env.update(STATE=self.root, SETTINGS=self.root, SEED=self.root)
         for key in ["coder-client-id", "client-secret", "refresh-token", "coder-owner"]:
             (self.root / key).write_text("fixture")
@@ -71,17 +71,37 @@ class BrowserTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.helper["workspace"]("other/test")
 
-    def test_reject_stale_tunnel(self):
-        (self.root / "active").write_text("test")
-        with self.assertRaises(RuntimeError):
-            with self.helper["active_browser"]("test"):
-                self.fail("A stale marker must not permit operations")
+    def test_busy_browser_does_not_start_workspace(self):
+        import fcntl
+        self.env["workspace"] = Mock()
+        with (self.root / "tunnel.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            with self.assertRaises(BlockingIOError):
+                with self.helper["connect"]("test"):
+                    self.fail("Concurrent lease")
+        self.env["workspace"].assert_not_called()
+
+    def test_build_ownership(self):
+        (self.root / "coder-url").write_text("https://coder.invalid")
+        self.env["access_token"] = Mock(return_value="fixture")
+        self.env["workspace"] = Mock(return_value=("id", "other", "running"))
+        with patch("requests.post") as post:
+            post.return_value.status_code = 201
+            post.return_value.json.return_value = {"id": "ours"}
+            with self.assertRaises(RuntimeError):
+                self.helper["transition"]("test", "id", "start")
+            with self.assertRaises(KeyError):
+                self.helper["transition"]("test", "id", "delete")
+            post.assert_called_once()
+            self.assertEqual(post.call_args.kwargs["json"], {"transition": "start"})
+            self.assertFalse(post.call_args.kwargs["allow_redirects"])
 
     def test_disconnect_stops_only_own_build(self):
         for cold, replaced in [(False, False), (True, False), (True, True)]:
             with self.subTest(cold=cold, replaced=replaced):
                 current = ("id", "active", "running")
-                states = [("id", "old", "stopped"), current] if cold else [current]
+                states = [("id", "old", "stopped")] if cold else [current]
+                self.env["transition"] = Mock(return_value="active")
                 states.append(("id", "replacement", "running") if replaced else current)
                 self.env["workspace"] = Mock(side_effect=states)
                 process = Mock()
@@ -91,12 +111,12 @@ class BrowserTest(unittest.TestCase):
                     response = session.return_value.__enter__.return_value.get.return_value
                     response.status_code = 200
                     response.json.return_value = {"webSocketDebuggerUrl": "ws://localhost"}
-                    with self.assertRaisesRegex(RuntimeError, "disconnected"):
-                        self.helper["connect"]("test")
-                actions = [c.args[0] for c in self.env["coder"].call_args_list]
+                    with self.helper["connect"]("test") as (uid, build, tunnel):
+                        self.assertEqual((uid, build), current[:2])
+                actions = [c.args[2] for c in self.env["transition"].call_args_list]
                 self.assertEqual("start" in actions, cold)
                 self.assertEqual("stop" in actions, cold and not replaced)
-                self.assertFalse((self.root / "active").exists())
+                process.terminate.assert_not_called()
 
     def test_transfer_boundaries(self):
         transfer = self.helper["transfer"]

@@ -1,0 +1,6 @@
+name: hermes-coder
+version: 0.1.0
+description: Manage one explicitly selected Coder Chromium workspace and exchange documents.
+author: Elysium
+provides_tools:
+  - coder_browser

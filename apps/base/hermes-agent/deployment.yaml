@@ -25,8 +25,7 @@ spec:
           args:
             - |
               cp /opt/coder /client/coder
-              cp /integration/coder-browser /client/coder-browser
-              chmod 0555 /client/coder /client/coder-browser
+              chmod 0555 /client/coder
           securityContext:
             allowPrivilegeEscalation: false
             runAsNonRoot: true
@@ -37,9 +36,6 @@ spec:
           volumeMounts:
             - name: coder-client
               mountPath: /client
-            - name: coder-integration
-              mountPath: /integration
-              readOnly: true
         - name: install-config
           image: docker.io/nousresearch/hermes-agent:v0.23.5
           command: ["/bin/sh", "-ec"]
@@ -138,10 +134,6 @@ spec:
             - name: coder-client
               mountPath: /opt/coder-client
               readOnly: true
-            - name: coder-integration
-              mountPath: /etc/services.d/coder-renew/run
-              subPath: coder-renew
-              readOnly: true
             - name: coder-access
               mountPath: /var/run/hermes-coder
               readOnly: true
@@ -158,10 +150,6 @@ spec:
             medium: Memory
         - name: coder-client
           emptyDir: {}
-        - name: coder-integration
-          configMap:
-            name: hermes-coder-browser
-            defaultMode: 0555
         - name: coder-access
           secret:
             secretName: hermes-coder-access
