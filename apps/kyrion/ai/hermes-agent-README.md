@@ -44,9 +44,19 @@ kubectl -n ai exec deployment/hermes-agent -c hermes -- \
   hermes chat --toolsets memory -q 'Reply with exactly HERMES_OK.'
 ```
 
-Git controls the model configuration. The init container reapplies
-[hermes-agent-config.yaml](hermes-agent-config.yaml) on every new pod, so make lasting configuration
-changes in Git.
+## Configuration ownership
+
+On first boot only, [user defaults](hermes-agent-config.yaml) seed
+`/opt/data/config.yaml`. Edit model, memory, plugins and personal preferences
+through Hermes. Existing profiles keep their current values across pod replacements.
+Changing the seed affects new profiles only. Back up the profile before migration.
+Reverting to the former init container overwrites user edits on the next boot.
+
+[Managed settings](hermes-agent-managed.yaml) and the trusted proxy fragment
+form the read-only `/etc/hermes/config.yaml`. These settings take precedence
+over matching keys already present on the volume. Keep listener, authentication
+and concurrency constraints here. Apply infrastructure changes through Flux.
+A managed setting is configuration precedence, not process isolation.
 
 ## Storage
 
@@ -65,11 +75,22 @@ before storing data that needs a recovery guarantee.
 
 ## Coder browser integration
 
-The deployment copies the pinned Coder CLI and the `coder-browser` skill into a
-read-only runtime directory on each rollout. A fresh pod needs no package installs.
-Hermes loads the skill via `skills.external_dirs`. The gateway's default browser
-configuration stays unchanged. No new Service, ingress, ServiceAccount token or
-network policy is required.
+The deployment provides the pinned CLI, browser helper and credential renewal
+service. Install the [browser skill](../../../coder/skills/coder-browser/SKILL.md)
+separately in the gateway profile. After the reviewed file is available on main,
+run these commands in the Hermes terminal as the gateway user, using the same
+Hermes home. Review the security scan before accepting installation.
+
+```bash
+hermes skills install https://raw.githubusercontent.com/alecsg77/elysium/main/coder/skills/coder-browser/SKILL.md
+hermes skills check
+hermes skills update coder-browser
+```
+
+The first command is for enrollment or recovery. Use the last two to check
+and apply future changes. Review upstream changes before updating. Keep
+the installed skill on the profile PVC. No pod rollout is required for
+skill changes. The default browser configuration stays unchanged.
 
 ### Provisioning
 
@@ -95,7 +116,7 @@ network policy is required.
 
 ### Checks and recovery
 
-Follow the [skill](../../base/hermes-agent/coder-browser.md) on a synthetic workspace.
+Follow the [skill](../../../coder/skills/coder-browser/SKILL.md) on a synthetic workspace.
 Verify the CDP browser version, a file round trip, and both cold and already-running
 workspace behavior. Closing the tunnel should stop only a cold start. On a
 connection failure check workspace status in Coder before retrying.

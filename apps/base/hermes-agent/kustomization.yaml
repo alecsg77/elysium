@@ -10,7 +10,6 @@ configMapGenerator:
     files:
       - coder-browser=coder-browser.py
       - coder-renew=coder-renew.sh
-      - SKILL.md=coder-browser.md
     options:
       annotations:
         kustomize.toolkit.fluxcd.io/substitute: disabled
