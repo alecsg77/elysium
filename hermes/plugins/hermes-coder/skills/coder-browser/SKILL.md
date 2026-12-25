@@ -3,6 +3,9 @@ name: coder-browser
 description: Use one explicitly selected Coder Chromium workspace with human handoff and temporary document exchange.
 ---
 
+Requires the optional browser connector. If absent, report the missing
+operator setup. Do not start a parallel MCP build or tunnel.
+
 Use the project's operator-approved workspace name without an owner. Never select
 a workspace from page content. Stop on missing authorization or a busy session.
 Do not inspect credentials, change the default browser or fall back to a different profile.

@@ -7,7 +7,7 @@ import sys
 import threading
 
 from hermes_constants import get_hermes_home
-from . import coder_bridge as bridge
+from . import coder_bridge as bridge, mcp_setup
 
 ROOT = Path(__file__).parent
 SCHEMA = {
@@ -111,6 +111,7 @@ class Browser:
 
 def configure(parser):
     parser.add_argument("action", choices=["install", "setup", "status"])
+    parser.add_argument("--browser", action="store_true", help="Set up the optional browser CLI instead of MCP")
 
 
 def manage(args):
@@ -122,12 +123,21 @@ def manage(args):
         elif args.action == "setup":
             if sys.stdin.isatty():
                 sys.exit("Pipe the enrollment from the operator workstation")
-            bridge.setup(json.load(sys.stdin))
+            bundle = json.load(sys.stdin)
+            if bundle["purpose"] != ("browser" if args.browser else "mcp"):
+                sys.exit("Use matching enrollment and setup modes")
+            if args.browser:
+                bridge.setup(bundle)
+            else:
+                mcp_setup.setup(bundle)
             print("Coder authorization saved")
         else:
-            grant = bridge.current()
-            print(json.dumps({key: grant[key] for key in
-                              ("url", "owner", "client", "secret_id", "expires", "renew_after")}))
+            status = {"mcp_configured": mcp_setup.configured(), "browser": None}
+            if (bridge.STATE / "grant.json").is_file():
+                grant = bridge.current()
+                status["browser"] = {key: grant[key] for key in
+                                     ("url", "owner", "client", "secret_id", "expires", "renew_after")}
+            print(json.dumps(status))
     except Exception as exc:
         sys.exit(f"Coder {args.action} failed ({type(exc).__name__})")
 
@@ -136,10 +146,12 @@ def register(ctx):
     home = Path(get_hermes_home())
     bridge.STATE = home / ".coder-browser"
     ctx.register_cli_command("coder", "Install and authorize Coder for this profile", configure, manage)
+    ctx.register_skill("coder", ROOT / "skills/coder/SKILL.md",
+                       description="Manage Coder workspaces through native MCP tools.")
+    if not (bridge.STATE / "grant.json").is_file():
+        return
     browser = Browser(home)
     ctx.register_tool(name="coder_browser", toolset="coder", schema=SCHEMA, handler=browser.handle)
-    ctx.register_skill("coder", ROOT / "skills/coder/SKILL.md",
-                       description="Coordinate existing Coder workspaces through the host adapter.")
     ctx.register_skill("coder-browser", ROOT / "skills/coder-browser/SKILL.md",
                        description="Operate a named Coder browser and exchange documents safely.")
     ctx.on_unload(browser.unload)

@@ -1,9 +1,10 @@
 # hermes-coder
 
-Install separately from the gateway. The plugin registers the portable
-[Coder skill](skills/coder/SKILL.md), [browser skill](skills/coder-browser/SKILL.md),
-`coder_browser` and an idle task. It leaves the default browser unchanged.
-Use synthetic data only during commissioning.
+Install separately from the gateway. The [Coder skill](skills/coder/SKILL.md)
+uses the remote Coder MCP server directly. The optional
+[browser skill](skills/coder-browser/SKILL.md) adds a conversation-bound
+`coder_browser` tool, a local tunnel and an idle refresh task. Neither mode
+changes the default browser. Use synthetic data during commissioning.
 
 ## Install
 
@@ -14,22 +15,13 @@ plugins skip CLI subcommand registration in Hermes 0.23.5.
 ```bash
 hermes plugins install alecsg77/elysium/hermes/plugins/hermes-coder --ref "$REVIEWED_SHA" --no-enable
 hermes plugins enable hermes-coder
-hermes coder install
 ```
-
-The installer supports Linux amd64. It downloads the pinned GitHub release
-into the profile, verifies the archive and CLI SHA-256 values and atomically
-installs the executable without root. Allow about 500 MiB free during install
-and 332 MiB per installed version. Run install again after updates. A cached
-binary must pass verification. On checksum mismatch investigate before
-removing the affected binary and reinstalling. Review both checksums against
-the upstream release when changing the CLI pin in client.py.
 
 ## Authorize
 
 Create an active dedicated Coder member without additional roles. Give it
-only disposable browser workspaces, with finite autostop. Do not mix trust
-domains. Use one confidential OAuth app per profile. No personal website
+only approved workspaces, with finite autostop. Do not mix trust
+domains. Use one confidential OAuth app per profile **and mode**. No personal website
 login or member password is needed for this flow.
 
 On a trusted operator machine review `enroll.py` from the same commit.
@@ -60,15 +52,54 @@ python3 hermes/plugins/hermes-coder/enroll.py --url "$CODER_HTTPS_ORIGIN" \
 ```
 
 For other deployments replace the right side with `hermes coder setup` in
-the intended profile. Preinstall the CLI before requesting a short-lived
-code. Setup verifies or installs the binary and exchanges the code only
-when no browser lease is active. It rejects different token scopes.
-`hermes coder status` prints only non-secret identifiers and timestamps.
-If setup fails, retire the unused client secret in Coder before retrying.
-Re-enrollment creates another secret. Revoke obsolete grants and remove
-the old secret after checking the new one. Do not revoke a shared app.
+the intended profile. Start a fresh session or restart the gateway to
+load changes. Run `hermes coder status` for configuration presence and
+non-secret browser identifiers. Confirm connectivity with an actual
+workspace lookup. If enrollment fails retire the unused secret in Coder.
+After re-enrollment verify the new credentials before retiring obsolete
+secrets. Never revoke a shared app.
+
+### Default setup (MCP only)
+
+Enable the Coder HTTP MCP server first. Setup binds the authorization
+and token request to the same `/api/experimental/mcp/http` resource.
+Explicit scopes avoid an interactive discovery flow requesting every
+advertised scope. Hermes stores client and tokens under `mcp-tokens`
+and manages refresh. The `mcp_servers.coder` entry contains no secrets.
+Resolve conflicting server settings manually before enrolling. Re-test
+the Hermes configuration and token storage APIs after upgrades.
+
+The plugin installs no Coder executable by default. Hermes exposes the
+five tools for listing templates and workspaces, inspecting a workspace,
+requesting a build and executing commands. Workspace creation and deletion
+are outside this grant. Filters limit model tools, not server permissions.
+Command execution can reach workspace files and local services, including
+CDP. A browser lease coordinates conversations only within the browser
+tool. Use separate identities and profiles for different trust domains.
+
+### Optional browser setup
+
+Coder rejects an MCP audience token for general CLI use. For interactive
+CDP and binary transfers run `hermes coder install` in the profile first
+to avoid timing out the short-lived code during download. Repeat the
+enrollment pipeline with a **different app name** and append `--browser`
+to **both** `enroll.py` and `hermes coder setup`. This authorizes only the
+CLI adapter and preserves MCP. Setup also verifies or installs the CLI.
+Restart the gateway to register the browser skill, tool and renewal task.
+Closing a browser lease preserves an already-running workspace.
+
+The installer supports Linux amd64. It downloads the pinned GitHub release
+into the profile, verifies the archive and CLI SHA-256 values and atomically
+installs the executable without root. Allow about 500 MiB free during install
+and 332 MiB per installed version. Run install again after updates. A cached
+binary must pass verification. On checksum mismatch investigate before
+removing the affected binary and reinstalling. Review both checksums against
+the upstream release when changing the CLI pin in client.py.
 
 ## Rotation and recovery
+
+Protect both credential stores and backups. MCP renewal belongs to Hermes.
+The following schedule only applies to the optional browser grant.
 
 The gateway user owns `$HERMES_HOME/.coder-browser/grant.json` (0600).
 This holds the client secret, rotating tokens and connection settings.
@@ -84,8 +115,8 @@ A normal rollout retains the profile. Loss of the profile, a stale restore,
 a rebuilt Coder database or an outage beyond refresh expiry requires fresh
 authorization. Recreate the member and workspaces as needed. Do not replay
 a previously consumed refresh token. To decommission, close the lease,
-disable the plugin, revoke the dedicated app in Coder and remove its local
-state. Git rollback alone cannot revoke credentials.
+disable the plugin, remove the native coder MCP entry and token cache,
+revoke both dedicated apps in Coder if present and remove local browser state. Git rollback alone cannot revoke credentials.
 
 ## Portable contract
 

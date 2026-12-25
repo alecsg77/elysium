@@ -31,6 +31,49 @@ class BrowserTest(unittest.TestCase):
         self.path.write_text(json.dumps(self.grant))
         self.scope = module.enroll.SCOPE
 
+    def test_mcp_enrollment_resource_and_scope(self):
+        enroll = self.env["enroll"]
+        url = self.grant["url"]
+        for resource in (None, url + enroll.MCP_PATH):
+            with patch("requests.post") as post:
+                post.return_value.status_code = 403
+                post.return_value.headers = {}
+                with self.assertRaises(RuntimeError):
+                    enroll.authorize(url, "fixture", "session", resource)
+                request = post.call_args.kwargs
+                self.assertFalse(request["allow_redirects"])
+                self.assertEqual(request["params"]["resource"], resource)
+                self.assertEqual(request["params"]["scope"], self.scope)
+                self.assertEqual(request["params"]["code_challenge_method"], "S256")
+
+    def test_mcp_only_setup(self):
+        setup = importlib.import_module("test_bridge.mcp_setup")
+        config, auth, oauth = Mock(), Mock(), Mock()
+        config._get_mcp_servers.return_value = {}
+        modules = {"hermes_cli.mcp_config": config, "mcp.shared.auth": auth, "tools.mcp_oauth": oauth}
+        from unittest.mock import AsyncMock
+        store = oauth.HermesTokenStorage.return_value
+        store.set_client_info = AsyncMock()
+        store.set_tokens = AsyncMock()
+        bundle = dict(self.grant, code="one-time", code_verifier="verifier",
+                      redirect_uri=setup.enroll.CALLBACK, secret="private-value")
+        with patch.dict(sys.modules, modules), patch.object(setup.enroll, "tokens") as tokens, \
+                patch.object(self.env["client"], "install") as install:
+            setup.setup(bundle)
+            name, cfg = config._save_mcp_server.call_args.args
+            self.assertEqual(name, "coder")
+            self.assertEqual(cfg["url"], self.grant["url"] + setup.enroll.MCP_PATH)
+            self.assertEqual(tokens.call_args.kwargs["resource"], cfg["url"])
+            self.assertNotIn("private-value", json.dumps(cfg))
+            self.assertNotIn("coder_create_workspace", cfg["tools"]["include"])
+            store.set_tokens.assert_awaited_once()
+            store.set_client_info.assert_awaited_once()
+            install.assert_not_called()
+            config._get_mcp_servers.return_value = {"coder": {"command": "existing"}}
+            with self.assertRaises(ValueError):
+                setup.setup(bundle)
+            tokens.assert_called_once()
+
     def test_setup_and_failed_reauthorization(self):
         self.path.unlink()
         self.helper["renew"]()

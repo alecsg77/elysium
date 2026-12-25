@@ -35,17 +35,7 @@ def current():
 
 
 def exchange(config, **fields):
-    url = enroll.origin(config["url"])
-    response = requests.post(url + "/oauth2/tokens", data={
-        "client_id": config["client"], "client_secret": config["secret"], **fields,
-    }, timeout=15, allow_redirects=False)
-    if response.status_code != 200:
-        raise RuntimeError(f"Coder OAuth failed (HTTP {response.status_code})")
-    result = response.json()
-    if (set(result.get("scope", "").split()) != set(enroll.SCOPE.split())
-            or not result.get("access_token") or not result.get("refresh_token")
-            or int(result["expires_in"]) <= 0):
-        raise RuntimeError("Invalid OAuth response or scopes")
+    result = enroll.tokens(config, **fields)
     now = time.time()
     grant = dict(config, renew_after=now + 7 * 86400, access=result["access_token"],
                  refresh=result["refresh_token"], expires=now + int(result["expires_in"]))
