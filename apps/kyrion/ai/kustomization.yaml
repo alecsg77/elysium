@@ -19,6 +19,8 @@ resources:
   - hermes-agent-oidc-sealed-secret.yaml
   - hermes-agent-service.yaml
   - hermes-agent-webapp-auth-sealed-secret.yaml
+  - hermes-volume-pv.yaml
+  - hermes-volume-pvc.yaml
   - openclaw-backup-repository-pv.yaml
   - openclaw-backup-repository-pvc.yaml
   - openclaw-backup-repository-sealed-secret.yaml
@@ -66,5 +68,6 @@ configMapGenerator:
 
 patches:
   - path: hermes-agent-api-patch.yaml
+  - path: hermes-volume-patch.yaml
   - path: orca-hub-patch.yaml
   - path: paperclip-ingress-patch.yaml
