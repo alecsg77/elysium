@@ -2,10 +2,18 @@
 import concurrent.futures
 import json
 from pathlib import Path
-import runpy
+import importlib
+import sys
+import types
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
+
+
+# Load only the portable package, without importing the Hermes runtime.
+package = types.ModuleType("test_bridge")
+package.__path__ = [str(Path(__file__).parent)]
+sys.modules[package.__name__] = package
 
 
 class BrowserTest(unittest.TestCase):
@@ -13,51 +21,82 @@ class BrowserTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.helper = runpy.run_path(str(Path(__file__).with_name("coder_bridge.py")))
-        self.env = self.helper["workspace"].__globals__
-        self.env.update(STATE=self.root, SETTINGS=self.root, SEED=self.root)
-        for key in ["coder-client-id", "client-secret", "refresh-token", "coder-owner"]:
-            (self.root / key).write_text("fixture")
+        module = importlib.reload(importlib.import_module("test_bridge.coder_bridge"))
+        self.env = self.helper = vars(module)
+        module.STATE = self.root
+        self.path = self.root / "grant.json"
+        self.grant = dict(client="fixture", owner="fixture", url="https://coder.invalid",
+                          secret="test", secret_id="key", access="old", refresh="fixture",
+                          renew_after=0, expires=0)
+        self.path.write_text(json.dumps(self.grant))
+        self.scope = module.enroll.SCOPE
+
+    def test_setup_and_failed_reauthorization(self):
+        self.path.unlink()
+        self.helper["renew"]()
+        bundle = dict(self.grant, code="one-time", code_verifier="verifier",
+                      redirect_uri=self.env["enroll"].CALLBACK)
+        with patch.object(self.env["client"], "install") as install, patch("requests.post") as post:
+            post.return_value.status_code = 200
+            post.return_value.json.return_value = dict(scope=self.scope, access_token="access",
+                                                       refresh_token="new", expires_in=3600)
+            self.helper["setup"](bundle)
+            install.assert_called_once_with(self.root)
+            self.assertEqual(post.call_args.kwargs["data"]["grant_type"], "authorization_code")
+            saved = self.path.read_text()
+            self.assertNotIn("one-time", saved)
+            self.assertNotIn("verifier", saved)
+            post.return_value.json.return_value["scope"] = "coder:all"
+            with self.assertRaises(RuntimeError):
+                self.helper["setup"](bundle)
+            self.assertEqual(self.path.read_text(), saved)
+
+    def test_untrusted_or_corrupted_install(self):
+        client = self.env["client"]
+        binary = self.root / f"coder-{client.VERSION}"
+        binary.write_bytes(b"unexpected")
+        with self.assertRaises(RuntimeError):
+            client.install(self.root)
+        for url in ["http://coder.invalid", "https://a@b", "https://example.invalid/x"]:
+            with self.assertRaises(ValueError):
+                self.env["enroll"].origin(url)
 
     def test_serialized_rotation_and_reuse(self):
-        token = self.helper["access_token"]
-        url = "https://coder.invalid"
+        token = self.helper["credentials"]
         post = Mock()
         post.return_value.status_code = 200
         post.return_value.json.side_effect = [
-            dict(access_token="first", refresh_token="replacement", expires_in=3600),
-            dict(access_token="second", refresh_token="last", expires_in=3600),
+            dict(scope=self.scope, access_token="first", refresh_token="replacement", expires_in=3600),
+            dict(scope=self.scope, access_token="second", refresh_token="last", expires_in=3600),
         ]
         with patch("requests.post", post), patch("time.time", return_value=1000) as clock:
             with concurrent.futures.ThreadPoolExecutor(2) as pool:
-                self.assertEqual(list(pool.map(token, [url, url])), ["first", "first"])
+                self.assertEqual(list(pool.map(lambda _: token()["access"], range(2))), ["first", "first"])
             post.assert_called_once()
             self.assertFalse(post.call_args.kwargs["allow_redirects"])
             self.assertEqual(post.call_args.kwargs["data"]["refresh_token"], "fixture")
             clock.return_value += 3301
-            self.assertEqual(token(url), "second")
+            self.assertEqual(token()["access"], "second")
             self.assertEqual(post.call_args.kwargs["data"]["refresh_token"], "replacement")
             path = self.root / "grant.json"
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
             clock.return_value += 3600
             post.return_value.status_code = 401
             with self.assertRaises(RuntimeError):
-                token(url)
+                token()
             self.assertEqual(json.loads(path.read_text())["refresh"], "last")
 
     def test_idle_renewal_survives_restart(self):
-        url = "https://coder.invalid"
         with patch("requests.post") as post, patch("time.time", return_value=1000) as clock:
             post.return_value.status_code = 200
             post.return_value.json.return_value = dict(
-                access_token="fixture", refresh_token="rotated", expires_in=3600)
-            self.helper["access_token"](url, idle=True)
-            (self.root / "refresh-token").unlink()
+                scope=self.scope, access_token="fixture", refresh_token="rotated", expires_in=3600)
+            self.helper["renew"]()
             clock.return_value += 6 * 3600
-            self.helper["access_token"](url, idle=True)
+            self.helper["renew"]()
             post.assert_called_once()
             clock.return_value += 7 * 86400
-            self.helper["access_token"](url, idle=True)
+            self.helper["renew"]()
             self.assertEqual(post.call_count, 2)
             self.assertEqual(post.call_args.kwargs["data"]["refresh_token"], "rotated")
 
@@ -82,8 +121,7 @@ class BrowserTest(unittest.TestCase):
         self.env["workspace"].assert_not_called()
 
     def test_build_ownership(self):
-        (self.root / "coder-url").write_text("https://coder.invalid")
-        self.env["access_token"] = Mock(return_value="fixture")
+        self.env["credentials"] = Mock(return_value=self.grant)
         self.env["workspace"] = Mock(return_value=("id", "other", "running"))
         with patch("requests.post") as post:
             post.return_value.status_code = 201

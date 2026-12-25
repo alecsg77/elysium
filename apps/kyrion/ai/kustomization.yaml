@@ -19,7 +19,6 @@ resources:
   - hermes-agent-oidc-sealed-secret.yaml
   - hermes-agent-service.yaml
   - hermes-agent-webapp-auth-sealed-secret.yaml
-  - hermes-coder-access-sealed-secret.yaml
   - openclaw-backup-repository-pv.yaml
   - openclaw-backup-repository-pvc.yaml
   - openclaw-backup-repository-sealed-secret.yaml
@@ -39,9 +38,6 @@ configMapGenerator:
     literals:
       - oidc-issuer=https://idp.${ts_net}
       - webapp-hostname=hermes.${ts_net}
-      - coder-url=https://coder.${PRIVATE_DOMAIN}
-      - coder-owner=hermes-browser
-      - coder-client-id=a71e0f59-0e52-43e6-856c-b15a0981da71
   - name: local-ai-helm-values
     files:
       - values.yaml=local-ai-values.yaml

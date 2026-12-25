@@ -12,63 +12,81 @@ from urllib.parse import urlsplit
 
 import requests
 
-SETTINGS = Path(os.environ.get("CODER_BRIDGE_SETTINGS", "/etc/hermes-coder"))
-SEED = Path(os.environ.get("CODER_BRIDGE_SEED", "/var/run/hermes-coder"))
-STATE = Path(os.environ.get("CODER_BRIDGE_STATE", Path.home() / ".coder-browser"))
-CODER = os.environ.get("CODER_BRIDGE_CLI", "/opt/coder-client/coder")
+from . import client, enroll
+
+STATE = Path.home() / ".coder-browser"
 ENDPOINT = "http://127.0.0.1:19222"
 MAX_BYTES = 64 * 1024 * 1024
 
 
-def read(directory, name):
-    path = directory / name
-    if not path.is_file() or not (value := path.read_text().strip()):
-        raise RuntimeError(f"Missing Coder setting: {name}")
-    return value
-
-
-def access_token(url, *, idle=False):
+@contextmanager
+def locked(name, mode=fcntl.LOCK_EX):
     STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
-    client = read(SETTINGS, "coder-client-id")
-    if urlsplit(url).scheme != "https":
-        raise RuntimeError("Coder requires HTTPS")
-    with (STATE / "rotation.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        path = STATE / "grant.json"
-        grant = json.loads(path.read_text()) if path.exists() else {}
-        if grant and (grant["client"] != client or grant["url"] != url):
-            raise RuntimeError("Reauthorize the changed Coder client before use")
-        now = time.time()
-        # A long pause between tasks must not let the refresh grant expire.
-        if idle and grant.get("renew_after", 0) > now:
-            return
-        if not idle and grant.get("expires", 0) > now + 300:
-            return grant["access"]
-        response = requests.post(url + "/oauth2/tokens", data={
-            "grant_type": "refresh_token", "client_id": client,
-            "client_secret": read(SEED, "client-secret"),
-            "refresh_token": grant.get("refresh") or read(SEED, "refresh-token"),
-        }, timeout=10, allow_redirects=False)
-        if response.status_code != 200:
-            raise RuntimeError(f"OAuth refresh failed (HTTP {response.status_code})")
-        result = response.json()
-        if not result.get("access_token") or not result.get("refresh_token") or int(result["expires_in"]) <= 0:
-            raise RuntimeError("Invalid OAuth response")
-        with tempfile.NamedTemporaryFile(mode="w", dir=STATE, delete=False) as tmp:
-            json.dump(dict(client=client, url=url, renew_after=now + 7 * 86400, access=result["access_token"],
-                           refresh=result["refresh_token"], expires=now + int(result["expires_in"])), tmp)
+    with (STATE / name).open("a") as lock:
+        fcntl.flock(lock, mode)
+        yield
+
+
+def current():
+    path = STATE / "grant.json"
+    if not path.is_file():
+        raise RuntimeError("Run hermes coder setup first")
+    return json.loads(path.read_text())
+
+
+def exchange(config, **fields):
+    url = enroll.origin(config["url"])
+    response = requests.post(url + "/oauth2/tokens", data={
+        "client_id": config["client"], "client_secret": config["secret"], **fields,
+    }, timeout=15, allow_redirects=False)
+    if response.status_code != 200:
+        raise RuntimeError(f"Coder OAuth failed (HTTP {response.status_code})")
+    result = response.json()
+    if (set(result.get("scope", "").split()) != set(enroll.SCOPE.split())
+            or not result.get("access_token") or not result.get("refresh_token")
+            or int(result["expires_in"]) <= 0):
+        raise RuntimeError("Invalid OAuth response or scopes")
+    now = time.time()
+    grant = dict(config, renew_after=now + 7 * 86400, access=result["access_token"],
+                 refresh=result["refresh_token"], expires=now + int(result["expires_in"]))
+    with tempfile.NamedTemporaryFile(mode="w", dir=STATE, delete=False) as tmp:
+        try:
+            json.dump(grant, tmp)
             tmp.flush()
             os.fsync(tmp.fileno())
-        os.replace(tmp.name, path)
-        return result["access_token"]
+            os.replace(tmp.name, STATE / "grant.json")
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+    return grant
+
+
+def setup(bundle):
+    config = {k: bundle[k] for k in ("url", "owner", "client", "secret", "secret_id")}
+    if bundle["redirect_uri"] != enroll.CALLBACK:
+        raise ValueError("Unexpected callback")
+    with locked("tunnel.lock", fcntl.LOCK_EX | fcntl.LOCK_NB), locked("rotation.lock"):
+        client.install(STATE)
+        exchange(config, grant_type="authorization_code", code=bundle["code"],
+                 code_verifier=bundle["code_verifier"], redirect_uri=enroll.CALLBACK)
+
+
+def credentials(*, idle=False):
+    with locked("rotation.lock"):
+        if idle and not (STATE / "grant.json").exists():
+            return None
+        grant = current()
+        now = time.time()
+        if (grant["renew_after"] > now if idle else grant["expires"] > now + 300):
+            return grant
+        return exchange(grant, grant_type="refresh_token", refresh_token=grant["refresh"])
 
 
 def coder(*args, tunnel=False, **kwargs):
-    url = read(SETTINGS, "coder-url").rstrip("/")
-    env = {"HOME": str(STATE), "PATH": os.defpath, "CODER_URL": url,
-           "CODER_SESSION_TOKEN": access_token(url)}
+    grant = credentials()
+    env = {"HOME": str(STATE), "PATH": os.defpath, "CODER_URL": grant["url"],
+           "CODER_SESSION_TOKEN": grant["access"]}
     # Avoid exposing other host credentials to the CLI or printing its environment.
-    command = [CODER, *args]
+    command = [STATE / f"coder-{client.VERSION}", *args]
     if tunnel:
         return subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -84,7 +102,7 @@ def workspace(name, template="browser"):
     rows = json.loads(coder("list", "--search", f"owner:me name:{name}", "-o", "json",
                             stdout=subprocess.PIPE))
     for row in rows:
-        if (row["name"] == name and row["owner_name"] == read(SETTINGS, "coder-owner")
+        if (row["name"] == name and row["owner_name"] == current()["owner"]
                 and row["template_name"] == template):
             return row["id"], row["latest_build"]["id"], row["latest_build"]["status"]
     raise RuntimeError("Expected the requested workspace and template owned by the configured identity")
@@ -94,9 +112,10 @@ def transition(name, uid, action):
     # The interactive CLI also queries organization membership. The build API
     # accepts existing parameters with only workspace access + operation.
     target = {"start": "running", "stop": "stopped"}[action]
-    url = read(SETTINGS, "coder-url").rstrip("/")
+    grant = credentials()
+    url = grant["url"]
     response = requests.post(f"{url}/api/v2/workspaces/{uid}/builds",
-                             headers={"Coder-Session-Token": access_token(url)},
+                             headers={"Coder-Session-Token": grant["access"]},
                              json={"transition": action}, timeout=20, allow_redirects=False)
     if response.status_code != 201:
         raise RuntimeError(f"Coder {action} failed (HTTP {response.status_code})")
@@ -113,14 +132,12 @@ def transition(name, uid, action):
 
 
 def renew():
-    access_token(read(SETTINGS, "coder-url").rstrip("/"), idle=True)
+    credentials(idle=True)
 
 
 @contextmanager
 def connect(name):
-    STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with (STATE / "tunnel.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with locked("tunnel.lock", fcntl.LOCK_EX | fcntl.LOCK_NB):
         uid, build, status = workspace(name)
         if status not in ("running", "stopped"):
             raise RuntimeError(f"Workspace is {status}")

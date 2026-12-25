@@ -109,10 +109,33 @@ class Browser:
         return {"error": "Unknown action"}
 
 
+def configure(parser):
+    parser.add_argument("action", choices=["install", "setup", "status"])
+
+
+def manage(args):
+    """Operator-only CLI. Credentials must never become model arguments."""
+    try:
+        if args.action == "install":
+            bridge.client.install(bridge.STATE)
+            print(f"Installed Coder {bridge.client.VERSION}")
+        elif args.action == "setup":
+            if sys.stdin.isatty():
+                sys.exit("Pipe the enrollment from the operator workstation")
+            bridge.setup(json.load(sys.stdin))
+            print("Coder authorization saved")
+        else:
+            grant = bridge.current()
+            print(json.dumps({key: grant[key] for key in
+                              ("url", "owner", "client", "secret_id", "expires", "renew_after")}))
+    except Exception as exc:
+        sys.exit(f"Coder {args.action} failed ({type(exc).__name__})")
+
+
 def register(ctx):
     home = Path(get_hermes_home())
-    # A rotating seed must never be consumed by several profiles.
     bridge.STATE = home / ".coder-browser"
+    ctx.register_cli_command("coder", "Install and authorize Coder for this profile", configure, manage)
     browser = Browser(home)
     ctx.register_tool(name="coder_browser", toolset="coder", schema=SCHEMA, handler=browser.handle)
     ctx.register_skill("coder", ROOT / "skills/coder/SKILL.md",

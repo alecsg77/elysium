@@ -19,23 +19,6 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
-        - name: install-coder-client
-          image: ghcr.io/coder/coder:v2.40.4@sha256:bdd675af05931a02698ee47ece089b22b5d90a0d8738df2925e4d64c952be869
-          command: ["/bin/sh", "-ec"]
-          args:
-            - |
-              cp /opt/coder /client/coder
-              chmod 0555 /client/coder
-          securityContext:
-            allowPrivilegeEscalation: false
-            runAsNonRoot: true
-            runAsUser: 10000
-            runAsGroup: 10000
-            capabilities:
-              drop: ["ALL"]
-          volumeMounts:
-            - name: coder-client
-              mountPath: /client
         - name: install-config
           image: docker.io/nousresearch/hermes-agent:v0.23.5
           command: ["/bin/sh", "-ec"]
@@ -131,15 +114,6 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /opt/data
-            - name: coder-client
-              mountPath: /opt/coder-client
-              readOnly: true
-            - name: coder-access
-              mountPath: /var/run/hermes-coder
-              readOnly: true
-            - name: config
-              mountPath: /etc/hermes-coder
-              readOnly: true
             - name: managed-config
               mountPath: /etc/hermes/config.yaml
               subPath: config.yaml
@@ -148,12 +122,6 @@ spec:
         - name: managed-config
           emptyDir:
             medium: Memory
-        - name: coder-client
-          emptyDir: {}
-        - name: coder-access
-          secret:
-            secretName: hermes-coder-access
-            optional: true
         - name: config
           configMap:
             name: hermes-agent-config
