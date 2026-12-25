@@ -72,3 +72,18 @@ provisioning a fresh claim and signing in again, with loss of the existing
 memory and sessions. Follow the
 [backup and restore contract](../../../docs/runbooks/backup-and-restore.md)
 before storing data that needs a recovery guarantee.
+
+## External documents
+
+The overlay mounts the entire Curriculum tree read-write at `/mnt/curriculum`
+in the gateway container only. Use this directory as the local career_sources
+root. Keep the Git clone on the profile PVC. The host manages rclone, OAuth
+and its write cache. The 1 GiB request sets the binding size. OneDrive enforces the cloud quota.
+
+Before rollout, verify the host FUSE mount, UID/GID 10000 and access to
+`.kbignore` and `Career Coach/`. Set the sealed Flux substitutions
+`CURRICULUM_NODE_NAME` and `CURRICULUM_HOST_PATH` before binding.
+An unavailable mount can delay gateway startup. Verify the claim is Bound
+and test a disposable file as the gateway user, including remote confirmation
+after write-back. For recovery use OneDrive version history and recycle bin.
+To roll back, remove the workload patch first and retain both volume resources.

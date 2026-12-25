@@ -1,0 +1,16 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes-agent
+spec:
+  template:
+    spec:
+      containers:
+        - name: hermes
+          volumeMounts:
+            - name: curriculum
+              mountPath: /mnt/curriculum
+      volumes:
+        - name: curriculum
+          persistentVolumeClaim:
+            claimName: hermes-curriculum
