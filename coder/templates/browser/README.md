@@ -24,9 +24,9 @@ This template does not install a NetworkPolicy or restrict egress.
 
 ## Architecture
 
-The Coder agent runs in its own container. The app bar shows Chromium and
-the web terminal. Hiding desktop and CLI shortcuts does not change SSH or
-port forwarding permissions. No IDE server or file manager is installed.
+The Coder agent runs in its own container. The app bar shows Chromium,
+the web terminal, SSH and port forwarding. Only the VS Code and VS Code
+Insiders shortcuts are hidden. No IDE server or file manager is installed.
 
 The Chromium container mounts the profile PVC at `/config` and uses a
 memory-backed `/dev/shm`. Neither container
