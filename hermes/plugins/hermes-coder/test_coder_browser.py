@@ -31,6 +31,20 @@ class BrowserTest(unittest.TestCase):
         self.path.write_text(json.dumps(self.grant))
         self.scope = module.enroll.SCOPE
 
+    def test_browser_does_not_shadow_native_mcp_alias(self):
+        constants = Mock()
+        constants.get_hermes_home.return_value = self.root
+        with patch.dict(sys.modules, {"hermes_constants": constants}):
+            plugin = importlib.import_module("test_bridge.__init__")
+        ctx = Mock()
+        plugin.register(ctx)
+        ctx.register_tool.assert_not_called()
+        plugin.bridge.STATE.mkdir()
+        (plugin.bridge.STATE / "grant.json").touch()
+        plugin.register(ctx)
+        # Hermes resolves plugin toolsets before looking up the bare MCP alias "coder".
+        self.assertEqual(ctx.register_tool.call_args.kwargs["toolset"], "coder-browser")
+
     def test_mcp_enrollment_resource_and_scope(self):
         enroll = self.env["enroll"]
         url = self.grant["url"]

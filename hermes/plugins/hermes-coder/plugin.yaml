@@ -1,4 +1,4 @@
 name: hermes-coder
-version: 0.2.0
+version: 0.2.1
 description: Configure native Coder MCP and optionally operate a Chromium workspace.
 author: Elysium
