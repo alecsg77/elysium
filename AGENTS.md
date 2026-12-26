@@ -113,6 +113,8 @@ that a reader can follow the links without a specific client or plugin.
 - If you add or change a server in `.vscode/mcp.json`, mirror the equivalent entry in `.mux/mcp.jsonc` (and vice versa) so both hosts stay in sync.
 
 ## Commit and Pull Request Guidelines
+- Before each push, review the branch name and every outgoing commit, including intermediate revisions, paths and messages. Check what CI may reveal in logs and artifacts. Review PR text, comments and attachments before posting.
+- Describe the technical change using generic names and synthetic examples. Consider what a reader could infer by combining details. Remove private context from all outgoing revisions before publishing. If a sensitive detail is essential, obtain explicit approval for that disclosure first.
 - Before committing, run the render/lint commands in "Essential Commands" for anything you touched (at minimum `kustomize build` on the affected app/overlay, plus `yamllint` on changed YAML).
 - Commit messages follow **Conventional Commits**: `type(scope): summary` (e.g. `fix(monitoring): expose Grafana Service on port 443`, `feat(external-dns): add ExternalDNS for private domain`). Common types in this repo: `feat`, `fix`, `chore`, `docs`, `build`. Scope is usually the app/component directory name.
 - Use `.github/pull_request_template.md` to describe **what changed and why**, list the validation commands you ran, and call out any secret rotation or dependency-ordering implications (controllers before workloads).
