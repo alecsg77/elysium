@@ -8,9 +8,9 @@ spec:
       containers:
         - name: hermes
           volumeMounts:
-            - name: external
-              mountPath: /mnt/external
+            - name: kb-assets
+              mountPath: /mnt/kb-assets
       volumes:
-        - name: external
+        - name: kb-assets
           persistentVolumeClaim:
-            claimName: hermes-volume
+            claimName: hermes-kb-assets
