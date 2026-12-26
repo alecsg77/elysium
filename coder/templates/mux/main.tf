@@ -82,13 +82,10 @@ resource "coder_agent" "main" {
   arch               = "amd64"
   connection_timeout = 300
 
-  # GITHUB_COPILOT_TOKEN: lets mux use GitHub Copilot natively (provider: github-copilot),
-  # avoiding copilot-api which sends Azure OpenAI preamble chunks that break streaming.
-  # GITHUB_PERSONAL_ACCESS_TOKEN: same token, required by the GitHub MCP server
+  # GITHUB_PERSONAL_ACCESS_TOKEN: required by the GitHub MCP server
   # (@modelcontextprotocol/server-github) for API access to repos, issues, and PRs.
-  # GH_TOKEN: same token, required by GitHub CLI access to repos, issues, and PRs.
+  # GH_TOKEN: required by GitHub CLI access to repos, issues, and PRs.
   env = {
-    GITHUB_COPILOT_TOKEN         = data.coder_external_auth.github.access_token
     GITHUB_PERSONAL_ACCESS_TOKEN = data.coder_external_auth.github.access_token
     GH_TOKEN                     = data.coder_external_auth.github.access_token
     MUX_SERVER_URL               = "http://127.0.0.1:4000"
@@ -125,7 +122,7 @@ resource "coder_script" "install-gh-cli" {
   display_name = "Install GitHub CLI"
   icon         = "/icon/terminal.svg"
   script = templatefile("${path.module}/scripts/install-gh-cli.sh.tftpl", {
-    version = "2.107.0" # renovate: datasource=github-releases depName=cli/cli extractVersion=^v(?<version>.+)$
+    version = "2.108.0" # renovate: datasource=github-releases depName=cli/cli extractVersion=^v(?<version>.+)$
   })
   run_on_start       = true
   start_blocks_login = false
@@ -185,7 +182,7 @@ module "devcontainers-cli" {
 module "git-config" {
   count              = data.coder_workspace.me.start_count
   source             = "registry.coder.com/coder/git-config/coder"
-  version            = "1.0.35"
+  version            = "1.0.36"
   agent_id           = coder_agent.main.id
   allow_email_change = true
 }
@@ -282,7 +279,7 @@ resource "kubernetes_deployment" "main" {
 
         container {
           name              = "dev"
-          image             = "ghcr.io/coder/envbox:0.6.9"
+          image             = "ghcr.io/coder/envbox:0.6.10"
           image_pull_policy = "IfNotPresent"
           command           = ["/envbox", "docker"]
 
@@ -311,7 +308,7 @@ resource "kubernetes_deployment" "main" {
           }
           env {
             name  = "CODER_INNER_IMAGE"
-            value = "codercom/enterprise-node:ubuntu-20261214"
+            value = "codercom/enterprise-node:ubuntu-20261221"
           }
           env {
             name  = "CODER_INNER_USERNAME"

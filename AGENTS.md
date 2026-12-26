@@ -12,7 +12,7 @@ Vendor-neutral operating guide for AI coding agents working in this repository.
 - Goals: single source of truth in Git, safe-by-default (no plaintext secrets, no direct `kubectl apply`), and a clean base/overlay separation so apps are reusable across environments.
 
 ## Reference
-- `AGENTS.md` (this file) — portable baseline for all agents. `.github/copilot-instructions.md` is the Copilot-specific overlay; `CLAUDE.md` bootstraps Claude Code into this file.
+- `AGENTS.md` is the portable baseline for all agents. Claude Code starts from `CLAUDE.md`.
 - `docs/README.md` — documentation index; `docs/standards/repository-structure.md` is the **authoritative** guide to where any given file belongs (read it before adding new manifests).
 - Top-level directories:
   | Path | Purpose |
@@ -28,17 +28,13 @@ Vendor-neutral operating guide for AI coding agents working in this repository.
   | `etc/` | Local operator artifacts (kubeconfig, certs) — never commit private keys. |
   | `scripts/` | Bootstrap/automation scripts (e.g. `bootstrap_flux.sh`, `collect-monitoring-baseline.sh`). |
   | `docs/` | Human documentation: architecture, standards, runbooks, security, troubleshooting. |
-- Skills referenced below live under `.agents/skills/<name>/SKILL.md` (moved there from `.github/skills/` in commit `cc947d7`; all `/docs` and `.github/instructions/*.md` references were updated to match). mux discovers `.agents/skills/` natively (see "Mux-Specific Notes" below).
+- Skills referenced below live under `.agents/skills/<name>/SKILL.md`. mux discovers `.agents/skills/` natively (see "Mux-Specific Notes" below).
 
 ## Scope
 - Apply these rules when modifying code, manifests, documentation, or automation in this repository.
-- This file is the portable baseline for non-Copilot agents.
-- `.github/copilot-instructions.md` is the Copilot-specific overlay and remains the primary entry point for GitHub Copilot.
 
 ## Source Of Truth
 - Authoritative human and operational documentation lives under `/docs`.
-- Machine-oriented Copilot customizations live under `/.github`.
-- If your host does not understand Copilot frontmatter or custom agent metadata, ignore the YAML metadata and follow the markdown body and linked `/docs` content.
 
 ## Core Repository Rules
 - Desired cluster configuration must flow through Git and Flux. Read-only diagnostics, controller triggers, and bounded direct maintenance follow `docs/runbooks/cluster-maintenance.md`; temporary operational resources need not be committed. Persistent configuration, security/access, ownership, and storage-resource changes remain GitOps-only.
@@ -79,10 +75,14 @@ This repo has no application build/test suite — "validation" means rendering m
 - For troubleshooting, prefer the smallest diagnostic command set that can identify the first failing control point (see `.agents/skills/troubleshoot-flux/SKILL.md`).
 
 ## Cross-Agent Compatibility Rules
-- Keep Copilot-specific files valid for Copilot first.
 - For portability, prefer reusable guidance in `/docs`, `AGENTS.md`, `CLAUDE.md`, and plain markdown `SKILL.md` bodies.
 - Treat `.agents/skills/<name>/SKILL.md` as reusable workflow references even if your host does not natively support skills.
-- Treat `.github/agents/*.agents.md` as role/workflow references if your host does not support custom agent frontmatter.
+
+When adding a shared workflow, give the skill a short name and a description
+that explains when to use it. Keep the procedure readable as plain Markdown,
+link to the authoritative runbook, and describe expected evidence and stopping
+conditions. Identify required access separately from optional tools. Check
+that a reader can follow the links without a specific client or plugin.
 
 ## Primary Workflows
 - Deploy application: `.agents/skills/deploy-application/SKILL.md`
@@ -92,6 +92,7 @@ This repo has no application build/test suite — "validation" means rendering m
 - Plan GitOps work: `.agents/skills/gitops-implementation-planning/SKILL.md`
 - Search historical incidents: `.agents/skills/knowledge-base-search/SKILL.md`
 - Troubleshoot Flux and Kubernetes issues: `.agents/skills/troubleshoot-flux/SKILL.md`
+- Coordinate issue resolution and verify recovery: `.agents/skills/resolve-issue/SKILL.md`
 - Author GitHub Actions workflows: `.agents/skills/github-actions-workflow-authoring/SKILL.md`
 - Create/update Coder workspace templates: `.agents/skills/coder-templates/SKILL.md`
 
@@ -106,20 +107,17 @@ This repo has no application build/test suite — "validation" means rendering m
 - Prefer maintained upstream Actions/CLIs and declarative configuration. Small straight-line commands that invoke standard tools may remain in a workflow; add a `scripts/ci/` helper only for a durable repository-specific invariant that needs its own tests.
 - For any `.github/workflows/**` or `scripts/ci/**` change, load `.agents/skills/github-actions-workflow-authoring/SKILL.md`. In `pull_request_target`, invoke only helpers from the trusted base checkout (for example `base/scripts/ci/...`); PR content is data and must never become executable CI code.
 
-## Copilot-Specific Workflows
-- Copilot is the primary hosted workflow for issue-page diagnostics, coding-agent handoff, and GitHub web-based resolution.
-- The `Troubleshooter` and `Issue Coordinator` agent specs under `/.github/agents/` are kept for Copilot because they support structured orchestration and issue workflow handoff.
-- Other agents can still follow those files as procedural references.
-
 ## Mux-Specific Notes
 - mux (this tool) discovers project skills from `.mux/skills/` first, then falls back to `.agents/skills/` — so the skills under `.agents/skills/` (see Primary Workflows) are already visible to mux without any extra setup.
-- mux MCP servers are configured globally in `~/.mux/mcp.jsonc`, with optional repo overrides in `./.mux/mcp.jsonc`. This repo's `.mux/mcp.jsonc` mirrors the cluster-facing servers from `.vscode/mcp.json` (`kubernetes`, `flux-operator-mcp`, `grafana`) so mux agents get the same Kubernetes/Flux/Grafana tools as VS Code/Copilot. `context7` and `tavily` are already configured globally for mux and are intentionally **not** duplicated in the repo override.
+- mux MCP servers are configured globally in `~/.mux/mcp.jsonc`, with optional repo overrides in `./.mux/mcp.jsonc`. This repo's `.mux/mcp.jsonc` mirrors the cluster-facing servers from `.vscode/mcp.json` (`kubernetes`, `flux-operator-mcp`, `grafana`) so mux agents get the same Kubernetes/Flux/Grafana tools as VS Code. `context7` and `tavily` are already configured globally for mux and are intentionally **not** duplicated in the repo override.
 - If you add or change a server in `.vscode/mcp.json`, mirror the equivalent entry in `.mux/mcp.jsonc` (and vice versa) so both hosts stay in sync.
 
 ## Commit and Pull Request Guidelines
+- Before each push, review the branch name and every outgoing commit, including intermediate revisions, paths and messages. Check what CI may reveal in logs and artifacts. Review PR text, comments and attachments before posting.
+- Describe the technical change using generic names and synthetic examples. Consider what a reader could infer by combining details. Remove private context from all outgoing revisions before publishing. If a sensitive detail is essential, obtain explicit approval for that disclosure first.
 - Before committing, run the render/lint commands in "Essential Commands" for anything you touched (at minimum `kustomize build` on the affected app/overlay, plus `yamllint` on changed YAML).
 - Commit messages follow **Conventional Commits**: `type(scope): summary` (e.g. `fix(monitoring): expose Grafana Service on port 443`, `feat(external-dns): add ExternalDNS for private domain`). Common types in this repo: `feat`, `fix`, `chore`, `docs`, `build`. Scope is usually the app/component directory name.
-- There is no PR template; describe **what changed and why**, list the validation commands you ran, and call out any secret rotation or dependency-ordering implications (controllers before workloads).
+- Use `.github/pull_request_template.md` to describe **what changed and why**, list the validation commands you ran, and call out any secret rotation or dependency-ordering implications (controllers before workloads).
 - Never include plaintext secret values in commit messages or PR descriptions.
 
 ## Key References
@@ -128,4 +126,3 @@ This repo has no application build/test suite — "validation" means rendering m
 - `/docs/runbooks/add-application.md`
 - `/docs/security/secret-management.md`
 - `/docs/troubleshooting/web-troubleshooting.md`
-- `/.github/copilot-instructions.md`

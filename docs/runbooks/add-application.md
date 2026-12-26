@@ -453,8 +453,6 @@ kubectl get secret <app>-secret -n <namespace>
 ## Related Documentation
 
 - [Repository Structure Standards](/docs/standards/repository-structure.md) - Authoritative structure rules
-- [Helm Best Practices](/.github/instructions/helm.instructions.md) - Helm chart configuration
-- [Kustomize Patterns](/.github/instructions/kustomize.instructions.md) - Overlay management
 - [Secret Management](/docs/security/README.md) - Sealed secrets procedures
 - [Troubleshooting](/docs/troubleshooting/README.md) - Common issues and solutions
 

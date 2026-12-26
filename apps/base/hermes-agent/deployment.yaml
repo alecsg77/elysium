@@ -24,11 +24,14 @@ spec:
           command: ["/bin/sh", "-ec"]
           args:
             - |
-              config="$(mktemp /opt/data/.config.XXXXXX)"
-              trap 'rm -f -- "$config"' EXIT
-              install -o 10000 -g 10000 -m 0640 /config/config.yaml "$config"
-              cat /proxy/trusted-proxies.yaml >> "$config"
-              mv -fT "$config" /opt/data/config.yaml
+              cat /config/managed.yaml /proxy/trusted-proxies.yaml > /managed/config.yaml
+              chmod 0444 /managed/config.yaml
+              if [ ! -e /opt/data/config.yaml ]; then
+                config="$(mktemp /opt/data/.config.XXXXXX)"
+                trap 'rm -f -- "$config"' EXIT
+                install -o 10000 -g 10000 -m 0640 /config/config.yaml "$config"
+                mv -fT "$config" /opt/data/config.yaml
+              fi
           securityContext:
             allowPrivilegeEscalation: false
           resources:
@@ -42,6 +45,8 @@ spec:
             - name: config
               mountPath: /config
               readOnly: true
+            - name: managed-config
+              mountPath: /managed
             - name: data
               mountPath: /opt/data
             - name: proxy-config
@@ -109,7 +114,14 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /opt/data
+            - name: managed-config
+              mountPath: /etc/hermes/config.yaml
+              subPath: config.yaml
+              readOnly: true
       volumes:
+        - name: managed-config
+          emptyDir:
+            medium: Memory
         - name: config
           configMap:
             name: hermes-agent-config

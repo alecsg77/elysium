@@ -11,8 +11,7 @@ This is a **GitOps-driven Kubernetes homelab** using Flux CD for declarative clu
 ### Network Topology
 - **Private Network**: Kubernetes cluster is deployed in a private network with internet access
 - **Not Cloud-Accessible**: Cluster is not reachable from GitHub-hosted runners or public internet
-- **Self-Hosted Runners**: GitHub Copilot agent runs on self-hosted runners inside the cluster using ARC (Actions Runner Controller)
-- **Cluster Access**: Copilot agent has direct access to the Kubernetes API server from within the cluster network
+- **Self-hosted runners**: Actions Runner Controller (ARC) manages GitHub Actions runners inside the cluster.
 
 ### Network Integration Components
 
@@ -51,7 +50,7 @@ Hybrid cloud management:
 #### Actions Runner Controller (ARC)
 GitHub Actions self-hosted runners:
 - Namespaces: `arc-runners`, `arc-system`
-- Runner sets: `coder`, `copilot`, `fission`, `raiplaysoundrss`
+- Runner sets: `coder`, `fission`, `raiplaysoundrss`
 - Scales runners based on GitHub Actions job demand
 - Kubernetes-native runner lifecycle management
 

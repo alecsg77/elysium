@@ -23,17 +23,25 @@ These checks run on every pull request:
 | --- | --- |
 | `yamllint .` | YAML syntax and repository formatting policy. |
 | Gitleaks | Detects secrets in the pull-request diff using `.gitleaks.toml`. |
-| Plaintext Secret guard | Rejects changed YAML `kind: Secret` manifests under GitOps and Fission paths, except for the verified service-account-token scaffold described below. |
+| Plaintext Secret guard | Rejects changed YAML `kind: Secret` manifests under GitOps and Fission paths. |
 
 Additional checks are selected from the pull-request file list:
 
 | Changed path | Additional validation |
 | --- | --- |
 | `apps/`, `clusters/`, `infrastructure/`, `monitoring/`, `.github/schemas/` | Build `clusters/kyrion/`; render the five Flux apply surfaces; validate each with strict kubeconform using Kubernetes defaults, local schemas, and the commit-pinned CRD catalog. |
-| `charts/` | `helm lint` and `helm unittest` for `charts/cron-job` and `charts/onechart`. |
+| `charts/`, chart version guard or its tests | Check chart version increases, then run `helm lint` and `helm unittest` for `charts/cron-job` and `charts/onechart`. |
 | `coder/templates/` | Browser parameter validation, then `terraform fmt -check`, `init -backend=false`, `validate` and available tests for every current template root. |
 | `images/`, image publication workflow/helpers/tests | Validate stable SemVer increments, test image selection and registry guards, then build only new/changed `images/<name>/context` inputs for Linux amd64, without publishing. |
 | `.github/workflows/`, `scripts/` | actionlint plus shell syntax checks. |
+| `renovate.json`, `tests/ci/test-renovate.mjs` | Run the strict config validator and [auto-merge policy](merge-and-automerge-policy.md#bot-update-policy) tests with the pinned Renovate image, offline. |
+
+Local HelmReleases use `ChartVersion`. Increase the affected chart's top-level
+`Chart.yaml` version whenever packaged files change, including vendored dependencies,
+templates, defaults and schemas. CI compares the proposed merge with the PR base
+using SemVer precedence. Both charts exclude their top-level `tests/` via
+`.helmignore`. Application values in HelmReleases can change independently.
+Changes elsewhere in the repository no longer produce a new local chart version.
 
 The five Flux surfaces are `apps`, `infra-controllers`, `infra-configs`,
 `monitoring-controllers`, and `monitoring-configs`. The aggregate `apps/base` catalog
@@ -73,10 +81,6 @@ changes are unaffected.
 ## Secret handling
 
 Plain Kubernetes `Secret` manifests are not permitted in GitOps or Fission source.
-The only exception is
-`infrastructure/configs/ci/copilot-agent-rbac/secret.yaml`, which must remain a
-`kubernetes.io/service-account-token` scaffold with the verified name, namespace, and
-service-account annotation and without `data` or `stringData`.
 
 `.gitleaks.toml` permits a complete Bitnami SealedSecret ciphertext-shaped scalar
 line. Gitleaks evaluates lines rather than YAML structure, so a deliberately crafted
@@ -125,6 +129,9 @@ flux build kustomization infra-controllers --path clusters/kyrion --dry-run
 flux build kustomization infra-configs --path clusters/kyrion --dry-run
 flux build kustomization monitoring-controllers --path clusters/kyrion --dry-run
 flux build kustomization monitoring-configs --path clusters/kyrion --dry-run
+# Requires python3-yaml and python3-semver. Compare committed changes against the base.
+/usr/bin/python3 tests/ci/test-chart-versions.py
+/usr/bin/python3 scripts/ci/check-chart-versions.py origin/main
 helm lint charts/cron-job
 helm lint charts/onechart
 helm unittest charts/cron-job

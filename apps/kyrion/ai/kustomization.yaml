@@ -19,6 +19,7 @@ resources:
   - hermes-agent-oidc-sealed-secret.yaml
   - hermes-agent-service.yaml
   - hermes-agent-webapp-auth-sealed-secret.yaml
+  - hermes-kb-assets-pvc.yaml
   - openclaw-backup-repository-pv.yaml
   - openclaw-backup-repository-pvc.yaml
   - openclaw-backup-repository-sealed-secret.yaml
@@ -34,6 +35,7 @@ configMapGenerator:
   - name: hermes-agent-config
     files:
       - config.yaml=hermes-agent-config.yaml
+      - managed.yaml=hermes-agent-managed.yaml
     literals:
       - oidc-issuer=https://idp.${ts_net}
       - webapp-hostname=hermes.${ts_net}
@@ -65,5 +67,6 @@ configMapGenerator:
 
 patches:
   - path: hermes-agent-api-patch.yaml
+  - path: hermes-kb-assets-patch.yaml
   - path: orca-hub-patch.yaml
   - path: paperclip-ingress-patch.yaml

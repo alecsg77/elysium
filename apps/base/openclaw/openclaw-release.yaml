@@ -7,7 +7,7 @@ spec:
   chart:
     spec:
       chart: ./charts/onechart
-      reconcileStrategy: Revision
+      reconcileStrategy: ChartVersion
       sourceRef:
         kind: GitRepository
         name: flux-system
@@ -27,11 +27,11 @@ spec:
     disableTakeOwnership: false
     remediation:
       retries: 0
-  valuesFrom:
-    - kind: ConfigMap
-      name: openclaw-image-auto
-      valuesKey: values.yaml
   values:
+    # Renovate's Flux manager updates the version and digest together.
+    image:
+      repository: ghcr.io/openclaw/openclaw
+      tag: "2026.12.18@sha256:8a6713e6a364ef4d624b4847e53839b2f637b93f07410e8aaae81feff6d8b8fb"
     replicas: 1
     # Keep a single writer on openclaw-home-pvc during every rollout.
     strategy: Recreate
@@ -55,7 +55,10 @@ spec:
       helm.sh/resource-policy: keep
     podDisruptionBudgetEnabled: false
     podSecurityContext:
+      # The adopted Deployment retains fsGroup from its previous field manager.
+      # Skip recursive chmod on subsequent mounts of the prepared local volume.
       fsGroup: 1000
+      fsGroupChangePolicy: OnRootMismatch
       seccompProfile:
         type: RuntimeDefault
     podSpec:
@@ -94,8 +97,7 @@ spec:
         emptyDir: true
     initContainers:
       - name: init-config
-        # Inherit the generated digest-pinned image so bootstrap and gateway
-        # always run the same adapter-validated OpenClaw release.
+        # Inherit the gateway image so bootstrap uses the same digest.
         securityContext:
           runAsUser: 0
           runAsGroup: 0
@@ -108,7 +110,8 @@ spec:
             memory: 64Mi
         command: |
           # OpenClaw requires sticky protection on the shared temporary directory.
-          chmod +t /tmp || exit 1
+          set -eu
+          chmod 1777 /tmp
           mkdir -p /home/node/.openclaw/workspace
           mkdir -p /home/node/.openclaw/.npm
           mkdir -p /home/node/.cache
@@ -117,7 +120,24 @@ spec:
           chown 1000:1000 /home/node/.cache
           # Clear inherited setgid too, so the private cache mode is exactly 0700.
           chmod 00700 /home/node/.cache || exit 1
-          chmod +t /home/node/.openclaw || exit 1
+          [ ! -L /home/node/.openclaw ]
+          # Kubelet checks group rwx and setgid. Sticky protects the shared
+          # root as required by OpenClaw. Keep client credentials owner-only.
+          chmod 03770 /home/node/.openclaw
+          # Repair existing credentials after previous fsGroup mounts. Never
+          # follow links or create an empty store ahead of native migration.
+          client=/home/node/.openclaw/client
+          [ ! -L "$client" ]
+          if [ -d "$client" ]; then
+            chmod 00700 "$client"
+            for file in "$client"/credentials.sqlite "$client"/credentials.sqlite-*; do
+              [ ! -L "$file" ]
+              if [ -f "$file" ]; then
+                [ "$(stat -c %h "$file")" = 1 ]
+                chmod 0600 "$file"
+              fi
+            done
+          fi
           if [ ! -f /home/node/.openclaw/openclaw.json ]; then
             cp /config/openclaw.json /home/node/.openclaw/openclaw.json
           fi
@@ -126,8 +146,7 @@ spec:
           fi
     container:
       name: gateway
-      # Keep the image entrypoint: it runs Doctor under exclusive maintenance
-      # ownership before starting the Gateway against retained state.
+      # Keep the image entrypoint for native state migration.
       # Explicitly clear the legacy command retained by the live Helm merge.
       command: []
       env:
@@ -146,25 +165,30 @@ spec:
             secretKeyRef:
               name: openclaw-secrets
               key: OPENCLAW_GATEWAY_TOKEN
-      # Doctor may migrate retained databases before the Gateway binds. Defer
-      # liveness checks until activation finishes, within the Helm timeout.
+      # Allow time for migrations. Check JSON because unknown routes can serve HTML with HTTP 200.
+      # /startupz ignores channel outages. Monitor channel health separately via /readyz.
       startupProbe:
-        exec:
+        exec: &startupCheck
           command:
             - node
             - -e
-            - >-
-              require("https").get({hostname:"127.0.0.1",port:18789,path:"/healthz",rejectUnauthorized:false}, r => process.exit(r.statusCode < 400 ? 0 : 1)).on("error", () => process.exit(1))
+            - &checkGateway |
+              require("https").get({
+                hostname: "127.0.0.1", port: 18789, path: process.argv[1], rejectUnauthorized: false
+              }, r => {
+                let body = "";
+                r.on("data", chunk => body += chunk);
+                r.on("end", () => {
+                  try { process.exit(r.statusCode === 200 && JSON.parse(body).ok === true ? 0 : 1); }
+                  catch { process.exit(1); }
+                });
+              }).on("error", () => process.exit(1));
+            - /startupz
         periodSeconds: 10
         timeoutSeconds: 5
         failureThreshold: 72
       readinessProbe:
-        exec:
-          command:
-            - node
-            - -e
-            - >-
-              require("https").get({hostname:"127.0.0.1",port:18789,path:"/readyz",rejectUnauthorized:false}, r => process.exit(r.statusCode < 400 ? 0 : 1)).on("error", () => process.exit(1))
+        exec: *startupCheck
         initialDelaySeconds: 15
         periodSeconds: 10
         timeoutSeconds: 5
@@ -173,8 +197,8 @@ spec:
           command:
             - node
             - -e
-            - >-
-              require("https").get({hostname:"127.0.0.1",port:18789,path:"/healthz",rejectUnauthorized:false}, r => process.exit(r.statusCode < 400 ? 0 : 1)).on("error", () => process.exit(1))
+            - *checkGateway
+            - /healthz
         initialDelaySeconds: 60
         periodSeconds: 30
         timeoutSeconds: 10

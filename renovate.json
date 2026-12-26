@@ -1,13 +1,33 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
+  "automerge": false,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "platformAutomerge": true,
+  "ignoreUnstable": true,
   "enabledManagers": ["custom.regex", "devcontainer", "dockerfile", "flux", "github-actions", "terraform"],
   "flux": {
     "managerFilePatterns": [
-      "/^apps/base/n8n/(?:repository|release)\\.yaml$/"
+      "/^apps/base/n8n/(?:repository|release)\\.yaml$/",
+      "/^apps/base/openclaw/openclaw-release\\.yaml$/"
     ]
   },
   "customManagers": [
+    {
+      "description": "Orca Hub Coder CLI version and Linux amd64 archive checksum",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^images/orca-hub/context/Dockerfile$/"
+      ],
+      "matchStrings": [
+        "ARG CODER_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)\\r?\\nARG CODER_SHA256=(?<currentDigest>[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "custom.coder-cli-releases",
+      "depNameTemplate": "coder/coder",
+      "versioningTemplate": "semver",
+      "autoReplaceStringTemplate": "ARG CODER_VERSION={{{newValue}}}\nARG CODER_SHA256={{{newDigest}}}"
+    },
     {
       "description": "Orca workspace release and matching Linux Desktop package checksum",
       "customType": "regex",
@@ -110,6 +130,12 @@
     }
   ],
   "customDatasources": {
+    "coder-cli-releases": {
+      "defaultRegistryUrlTemplate": "https://api.github.com/repos/coder/coder/releases?per_page=100",
+      "transformTemplates": [
+        "{\"releases\": [$map($filter($[draft = false and prerelease = false and published_at and $match(tag_name, /^v[0-9]+[.][0-9]+[.][0-9]+$/)], function($r) { $exists($match($r.assets[name = (\"coder_\" & $substringAfter($r.tag_name, \"v\") & \"_linux_amd64.tar.gz\")].digest & \"\", /^sha256:[a-f0-9]{64}$/)) }), function($r) { {\"version\": $substringAfter($r.tag_name, \"v\"), \"digest\": $substringAfter($r.assets[name = (\"coder_\" & $substringAfter($r.tag_name, \"v\") & \"_linux_amd64.tar.gz\")].digest, \"sha256:\"), \"releaseTimestamp\": $r.published_at, \"sourceUrl\": \"https://github.com/coder/coder\", \"changelogUrl\": $r.html_url} })]}"
+      ]
+    },
     "orca-releases": {
       "defaultRegistryUrlTemplate": "https://api.github.com/repos/stablyai/orca/releases?per_page=100",
       "transformTemplates": [
@@ -144,16 +170,33 @@
       "enabled": false
     },
     {
-      "description": "Automerge patch updates to GitHub-owned actions in the read-only knowledge-base workflow",
+      "description": "Batch reviewed GitHub Actions minor and patch releases",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "GitHub Actions releases"
+    },
+    {
+      "description": "Review changed SHAs for existing action tags separately from releases",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["digest"],
+      "groupName": "GitHub Actions digests"
+    },
+    {
+      "description": "Separate read-only workflow patches from pending minors",
       "matchManagers": ["github-actions"],
       "matchFileNames": [".github/workflows/update-knowledge-base.yml"],
       "matchPackageNames": ["actions/checkout", "actions/upload-artifact"],
-      "matchUpdateTypes": ["patch"],
+      "separateMinorPatch": true
+    },
+    {
+      "description": "Automerge minor and patch releases in the read-only knowledge-base workflow",
+      "matchManagers": ["github-actions"],
+      "matchFileNames": [".github/workflows/update-knowledge-base.yml"],
+      "matchPackageNames": ["actions/checkout", "actions/upload-artifact"],
+      "matchUpdateTypes": ["minor", "patch"],
       "additionalBranchPrefix": "knowledge-base-",
-      "automerge": true,
-      "automergeType": "pr",
-      "automergeStrategy": "squash",
-      "platformAutomerge": true
+      "groupName": null,
+      "automerge": true
     },
     {
       "description": "Keep Dockerfile updates opt-in to the project image catalog",
@@ -170,7 +213,7 @@
     },
     {
       "description": "Bump the Orca Hub release when its Dockerfile dependencies change",
-      "matchManagers": ["dockerfile"],
+      "matchManagers": ["dockerfile", "custom.regex"],
       "matchFileNames": ["images/orca-hub/context/Dockerfile"],
       "rebaseWhen": "behind-base-branch",
       "bumpVersions": [
@@ -187,10 +230,19 @@
       "matchFileNames": ["images/orca-hub/context/Dockerfile"],
       "matchPackageNames": ["ubuntu"],
       "matchUpdateTypes": ["digest"],
-      "automerge": true,
-      "automergeType": "pr",
-      "automergeStrategy": "squash",
-      "platformAutomerge": true
+      "automerge": true
+    },
+    {
+      "description": "Update the pinned OpenClaw release in one weekly PR",
+      "matchManagers": ["flux"],
+      "matchFileNames": ["apps/base/openclaw/openclaw-release.yaml"],
+      "matchPackageNames": ["ghcr.io/openclaw/openclaw"],
+      "versioning": "regex:^(?<major>20[0-9]{2})\\.(?<minor>[1-9]|1[0-2])\\.(?<patch>[1-9][0-9]*)(?:-(?<build>[1-9][0-9]*))?$",
+      "timezone": "Europe/Rome",
+      "schedule": ["* * * * 1"],
+      "separateMajorMinor": false,
+      "pinDigests": true,
+      "automerge": true
     },
     {
       "description": "Require reviewed PRs for n8n hosting manifests and PostgreSQL",
@@ -199,12 +251,23 @@
       "automerge": false
     },
     {
-      "description": "Automerge custom-regex updates after required checks pass",
-      "matchManagers": ["custom.regex"],
+      "description": "Keep OpenClaw checksum-only changes manual",
+      "matchManagers": ["flux"],
+      "matchPackageNames": ["ghcr.io/openclaw/openclaw"],
+      "matchUpdateTypes": ["digest", "pinDigest"],
+      "automerge": false
+    },
+    {
+      "description": "Separate eligible patches from minors so a pending minor cannot hold a patch",
+      "matchManagers": ["custom.regex", "terraform"],
+      "matchPackageNames": ["!codercom/enterprise-*", "!fission/fission", "!k3s-io/k3s"],
+      "separateMinorPatch": true
+    },
+    {
+      "description": "Automerge routine SemVer updates, including 0.x, after required checks",
+      "matchManagers": ["custom.regex", "terraform"],
+      "matchUpdateTypes": ["minor", "patch"],
       "automerge": true,
-      "automergeType": "pr",
-      "automergeStrategy": "squash",
-      "platformAutomerge": true,
       "commitMessagePrefix": "chore(deps): "
     },
     {
@@ -219,36 +282,32 @@
       "commitMessageTopic": "align platform version"
     },
     {
-      "description": "Require review of Orca runtime and browser compatibility before updating workers",
-      "matchManagers": [
-        "custom.regex"
-      ],
-      "matchDatasources": [
-        "custom.orca-releases"
-      ],
-      "automerge": false
-    },
-    {
-      "description": "Keep custom-regex major updates manual",
-      "matchManagers": ["custom.regex"],
-      "matchUpdateTypes": ["major"],
-      "automerge": false
-    },
-    {
       "description": "Keep K3s controller upgrades manual",
       "matchManagers": ["custom.regex"],
       "matchPackageNames": ["k3s-io/k3s"],
       "automerge": false
     },
     {
-      "description": "Automerge Terraform minor and patch updates after required checks pass",
-      "matchManagers": ["terraform"],
+      "description": "Route undated SemVer minors to review instead of waiting indefinitely",
+      "matchManagers": ["custom.regex", "terraform", "github-actions"],
+      "matchUpdateTypes": ["minor"],
+      "matchJsonata": ["$not($exists(releaseTimestamp)) or $not($boolean(releaseTimestamp))"],
+      "automerge": false
+    },
+    {
+      "description": "Wait 72 hours for automatic SemVer minors only",
+      "matchManagers": ["custom.regex", "terraform", "github-actions"],
+      "matchUpdateTypes": ["minor"],
+      "matchJsonata": ["automerge = true"],
+      "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "Preserve same-year calendar updates for Coder enterprise images",
+      "matchManagers": ["custom.regex", "terraform"],
+      "matchPackageNames": ["codercom/enterprise-base", "codercom/enterprise-node", "codercom/enterprise-desktop"],
       "matchUpdateTypes": ["minor", "patch"],
-      "automerge": true,
-      "automergeType": "pr",
-      "automergeStrategy": "squash",
-      "platformAutomerge": true,
-      "commitMessagePrefix": "chore(deps): "
+      "minimumReleaseAge": null,
+      "automerge": true
     },
     {
       "description": "codercom enterprise images use ubuntu-YYYYMMDD tags - parse as calendar versioning",

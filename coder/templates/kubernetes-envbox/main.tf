@@ -181,7 +181,7 @@ resource "kubernetes_deployment_v1" "main" {
         container {
           name = "dev"
           # We highly recommend pinning this to a specific release of envbox, as the latest tag may change.
-          image             = "ghcr.io/coder/envbox:0.6.9"
+          image             = "ghcr.io/coder/envbox:0.6.10"
           image_pull_policy = "IfNotPresent"
           command           = ["/envbox", "docker"]
 
@@ -213,7 +213,7 @@ resource "kubernetes_deployment_v1" "main" {
 
           env {
             name  = "CODER_INNER_IMAGE"
-            value = "codercom/enterprise-node:ubuntu-20261214"
+            value = "codercom/enterprise-node:ubuntu-20261221"
           }
 
           env {
@@ -378,7 +378,7 @@ module "github-upload-public-key" {
 module "git-config" {
   count              = data.coder_workspace.me.start_count
   source             = "registry.coder.com/coder/git-config/coder"
-  version            = "1.0.35"
+  version            = "1.0.36"
   agent_id           = coder_agent.main.id
   allow_email_change = true
 }
@@ -386,7 +386,7 @@ module "git-config" {
 module "git_clone" {
   count    = data.coder_parameter.git_repo.value != "" ? data.coder_workspace.me.start_count : 0
   source   = "registry.coder.com/coder/git-clone/coder"
-  version  = "2.0.5"
+  version  = "2.0.6"
   agent_id = coder_agent.main.id
   url      = data.coder_parameter.git_repo.value
 }

@@ -234,7 +234,7 @@ module "codex" {
   version       = "5.5.2"
   agent_id      = coder_agent.main.id
   workdir       = "/workspaces/project"
-  codex_version = "0.177.4" # renovate: datasource=github-releases depName=openai/codex extractVersion=^rust-v(?<version>\d+\.\d+\.\d+)$ versioning=semver
+  codex_version = "0.180.0" # renovate: datasource=github-releases depName=openai/codex extractVersion=^rust-v(?<version>\d+\.\d+\.\d+)$ versioning=semver
   manage_config = false
 }
 resource "coder_script" "opencode" {
@@ -294,7 +294,7 @@ resource "coder_app" "orca_pair" {
 module "git_config" {
   count              = data.coder_workspace.me.start_count
   source             = "registry.coder.com/coder/git-config/coder"
-  version            = "1.0.35"
+  version            = "1.0.36"
   agent_id           = coder_agent.main.id
   allow_email_change = true
 }

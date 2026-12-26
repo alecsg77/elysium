@@ -206,7 +206,7 @@ resource "coder_agent" "main" {
 module "git-config" {
   count              = data.coder_workspace.me.start_count
   source             = "registry.coder.com/coder/git-config/coder"
-  version            = "1.0.35"
+  version            = "1.0.36"
   agent_id           = coder_agent.main.id
   allow_email_change = true
 }
@@ -222,7 +222,7 @@ module "github-upload-public-key" {
 module "git_clone" {
   count    = data.coder_parameter.git_repo.value != "" ? data.coder_workspace.me.start_count : 0
   source   = "registry.coder.com/coder/git-clone/coder"
-  version  = "2.0.5"
+  version  = "2.0.6"
   agent_id = coder_agent.main.id
   url      = data.coder_parameter.git_repo.value
 }
@@ -338,7 +338,7 @@ resource "kubernetes_deployment" "main" {
 
         container {
           name              = "dev"
-          image             = "codercom/enterprise-base:ubuntu-20261214"
+          image             = "codercom/enterprise-base:ubuntu-20261221"
           image_pull_policy = "IfNotPresent"
           command           = ["sh", "-c", coder_agent.main.init_script]
           security_context {

@@ -3,6 +3,5 @@
 self-hosted-runner:
   labels:
     - coder-runner-set
-    - copilot-runner-set
     - fission-runner-set
     - raiplaysoundrss-runner-set

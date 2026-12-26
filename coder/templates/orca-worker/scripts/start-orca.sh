@@ -3,8 +3,8 @@ set -euo pipefail
 umask 077
 
 # Renovate updates the release version and its SHA-256 together.
-version=1.4.302
-deb_sha=3996f0802fdd110f07038727de640d77abbffa91a6770c17424456f1dd882c03
+version=1.4.323
+deb_sha=e9b9db343f5525df75d24fc2326b7e3f76b7d1ff217e8e751425b681b4f64968
 asset="orca-ide_${version}_amd64.deb"
 release="https://github.com/stablyai/orca/releases/download/v$version"
 state="$HOME/.local/share/orca"

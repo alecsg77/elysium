@@ -193,6 +193,5 @@ After implementing the fix:
 ---
 
 Investigation completed: 2025-11-15T18:15:03Z
-Investigator: GitHub Copilot (troubleshooter agent)
 ```
 

@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out pull request
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -49,12 +49,14 @@ jobs:
               prefixes.some((prefix) => filename.startsWith(prefix)));
             core.setOutput('gitops', hasPrefix(
               'apps/', 'clusters/', 'infrastructure/', 'monitoring/', '.github/schemas/'));
-            core.setOutput('charts', hasPrefix('charts/'));
+            core.setOutput('charts', hasPrefix('charts/', 'scripts/ci/check-chart-versions.py',
+              'tests/ci/test-chart-versions.py') || files.some(f => f.previous_filename?.startsWith('charts/')));
             core.setOutput('coder', hasPrefix('coder/templates/'));
             core.setOutput('images', hasPrefix('images/', '.github/workflows/build-images.yml',
               'scripts/ci/plan-image-builds.py', 'scripts/ci/check-image-tag.sh',
               'tests/ci/test-image-builds.py', 'tests/ci/test-check-image-tag.sh'));
             core.setOutput('actions-scripts', hasPrefix('.github/workflows/', 'scripts/'));
+            core.setOutput('renovate', hasPrefix('renovate.json', 'tests/ci/test-renovate.mjs'));
             core.setOutput('fission', hasPrefix(
               'apps/base/fission/', 'apps/kyrion/fission/',
               '.github/workflows/deploy-functions.yml',
@@ -67,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y yamllint
+          sudo apt-get install -y yamllint python3-yaml python3-semver
 
       - name: Lint YAML
         run: yamllint .
@@ -87,31 +89,18 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          exception='infrastructure/configs/ci/copilot-agent-rbac/secret.yaml'
           changed_yaml="$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA" -- \
             apps clusters functions infrastructure monitoring | grep -E '\.ya?ml$' || true)"
           unexpected="$(printf '%s\n' "$changed_yaml" | xargs -r grep -lE \
-            '^[[:space:]]*kind:[[:space:]]*Secret[[:space:]]*$' 2>/dev/null | \
-            grep -vFx "$exception" || true)"
+            '^[[:space:]]*kind:[[:space:]]*Secret[[:space:]]*$' 2>/dev/null || true)"
           test -z "$unexpected" || {
             echo "::error::Bare kind: Secret manifests are not allowed: $unexpected"
             exit 1;
           }
-          test -f "$exception"
-          grep -qx 'apiVersion: v1' "$exception"
-          grep -qx 'kind: Secret' "$exception"
-          grep -qx '  name: copilot-agent-readonly-token' "$exception"
-          grep -qx '  namespace: arc-runners' "$exception"
-          grep -qx '    kubernetes.io/service-account.name: copilot-agent-readonly' "$exception"
-          grep -qx 'type: kubernetes.io/service-account-token' "$exception"
-          if grep -qE '^[[:space:]]*(data|stringData):' "$exception"; then
-            echo "::error file=$exception::The service-account-token Secret scaffold must not define data."
-            exit 1
-          fi
 
       - name: Set up Flux CLI
         if: steps.changes.outputs.gitops == 'true'
-        uses: fluxcd/flux2/action@23dcfe98fe672acdf44ecd9c60cbac41b57f5de8 # v2.10.1
+        uses: fluxcd/flux2/action@efb8df68d7ecc2ad693d86f8472d27f6b65236ac # v2.10.2
 
       - name: Install kustomize and kubeconform
         if: steps.changes.outputs.gitops == 'true'
@@ -187,6 +176,15 @@ jobs:
               -schema-location '.github/schemas/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
               -schema-location "https://raw.githubusercontent.com/datreeio/CRDs-catalog/${CRDS_CATALOG_COMMIT}/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
 
+      - name: Validate Renovate configuration and auto-merge policy
+        if: steps.changes.outputs.renovate == 'true'
+        run: |
+          docker run --rm --network none \
+            -v "$PWD/renovate.json:/usr/src/app/renovate.json:ro" \
+            -v "$PWD/tests/ci/test-renovate.mjs:/usr/src/app/test-renovate.mjs:ro" \
+            ghcr.io/renovatebot/renovate:45.25.0@sha256:649f85f5fccae41ccccd27fba1338d118c645478ac70a02c9bf9326682ea8da9 \
+            bash -ec 'renovate-config-validator --strict --no-global renovate.json && node test-renovate.mjs'
+
       - name: Set up Helm
         if: steps.changes.outputs.charts == 'true' || steps.changes.outputs.fission == 'true'
         uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
@@ -196,6 +194,14 @@ jobs:
         run: |
           bash tests/ci/test-verify-fission-version-alignment.sh
           bash scripts/ci/verify-fission-version-alignment.sh
+
+      - name: Require version increases for changed local charts
+        if: steps.changes.outputs.charts == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          /usr/bin/python3 tests/ci/test-chart-versions.py
+          /usr/bin/python3 scripts/ci/check-chart-versions.py "$BASE_SHA"
 
       - name: Lint local charts
         if: steps.changes.outputs.charts == 'true'

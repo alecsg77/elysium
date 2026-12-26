@@ -1,7 +1,7 @@
 // Repo-level MCP server overrides for mux (https://mux.coder.com/config/mcp-servers).
 // Global config lives in ~/.mux/mcp.jsonc; this file adds/overrides servers for this repo only.
 //
-// Mirrors the cluster-facing servers already defined for GitHub Copilot / VS Code.
+// Mirrors the cluster-facing servers already defined for VS Code.
 // Keep this file in sync whenever .vscode/mcp.json changes.
 //
 // context7 and tavily are already configured globally for mux, so they are

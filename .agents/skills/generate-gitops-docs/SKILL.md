@@ -28,12 +28,18 @@ description: 'Generate or update GitOps documentation for this repository. Use w
 - Code-adjacent docs such as app READMEs live alongside the relevant source.
 - `.github/` should contain guidance, not full operational runbooks.
 
-## Quality Gates
-- Confirm placement matches `/docs/standards/repository-structure.md`.
-- Ensure links target existing repository paths.
-- Avoid duplicating procedures already documented elsewhere.
+## Quality gates
+
+- Match [repository placement](../../../docs/standards/repository-structure.md).
+  Update the topic index and check links from the reader's directory.
+- For a runbook, identify prerequisites, required access, expected results,
+  failure decisions and recovery. Mark steps that change state. For an
+  investigation, distinguish observations from hypotheses and pending checks.
+- Use placeholders in examples. Check commands against the current workflow
+  and apply the [redaction guide](../../../docs/security/secure-troubleshooting.md).
+- Link to the owning manifest or procedure. Keep tool-specific shortcuts
+  optional so a reader can complete the procedure from the documentation.
 
 ## References
-- `.github/instructions/documentation.instructions.md`
 - `/docs/README.md`
 - `/docs/standards/repository-structure.md`

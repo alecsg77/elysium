@@ -8,14 +8,20 @@ description: 'Troubleshoot Flux, HelmRelease, Kustomization, and Kubernetes depl
 ## When To Use
 - Use this skill for on-demand diagnostics of Flux or Kubernetes deployment failures.
 - Use it when the user provides a failing resource, namespace, issue number, or error message.
-- Prefer the `Troubleshooter` agent when the investigation needs a dedicated diagnostic mode, multi-stage issue workflow, or follow-on coordination handoff.
 
-## Diagnostic Flow
-1. Start from the most concrete anchor available.
-2. Verify Flux health and identify the first failing control point.
-3. Separate root cause from cascading symptoms.
-4. Summarize evidence, likely cause, and the next corrective workflow.
-5. When a GitHub issue workflow is needed, hand off to `Issue Coordinator` or use the documented web troubleshooting flow.
+## Diagnostic flow
+
+Use the [diagnostic table and investigation record](../../../docs/runbooks/issue-resolution.md#1-find-the-first-failing-dependency).
+Start at the named resource and follow the first failing dependency. Use
+[historical matches](../knowledge-base-search/SKILL.md) as hypotheses.
+
+- Compare the deployed revision with symptom onset before attributing a failure
+  to a recent change. Distinguish stale status from a current failure.
+- If access is limited to Git, inspect the affected render and state which
+  live condition or event would confirm or disprove the suspected cause.
+- Report the minimal sanitized evidence, downstream symptoms, confidence and
+  next discriminating check. For a requested resolution plan or repair,
+  pass that record to the [resolution workflow](../resolve-issue/SKILL.md).
 
 ## Boundaries
 - Stay read-only unless the user explicitly changes mode or asks for implementation.
@@ -27,5 +33,3 @@ description: 'Troubleshoot Flux, HelmRelease, Kustomization, and Kubernetes depl
 - `/docs/troubleshooting/web-troubleshooting.md`
 - `/docs/troubleshooting/known-issues.md`
 - `/docs/security/secure-troubleshooting.md`
-- `.github/instructions/flux.instructions.md`
-- `.github/instructions/kubernetes.instructions.md`

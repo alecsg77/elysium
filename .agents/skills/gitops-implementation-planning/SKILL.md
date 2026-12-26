@@ -28,6 +28,3 @@ description: 'Create implementation plans for new applications, infrastructure c
 ## References
 - `/docs/runbooks/add-application.md`
 - `/docs/standards/repository-structure.md`
-- `.github/instructions/flux.instructions.md`
-- `.github/instructions/helm.instructions.md`
-- `.github/instructions/testing.instructions.md`
