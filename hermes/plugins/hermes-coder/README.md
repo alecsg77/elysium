@@ -154,3 +154,39 @@ fallback. No other agent adapter is installed by this package.
 
 Run `python3 test_coder_browser.py` for offline bridge tests. Verify the
 plugin directory with `hermes plugins validate` and `hermes plugins doctor`.
+
+## GitHub Git operations (optional)
+
+Use a separate trusted developer profile with the official GitHub MCP server
+configured for GitHub.com using its App ID, installation ID and private key
+path flags. The installation must grant Contents read/write on the selected
+repositories. The plugin uses the same key on Hermes via PyJWT and the
+profile MCP configuration API. It never copies the key to Coder.
+
+Keep the Coder MCP enrollment for workspace lifecycle and local commands.
+For Git, repeat the CLI enrollment above with its own OAuth application.
+Pipe `enroll.py --git` to `hermes coder setup --git` in the intended
+profile. Browser and Git CLI grants require separate profiles. Place
+`workspaces.json` in that profile's private `.coder-git` directory, e.g.
+
+```json
+{"example":{"owner":"developer","id":"<workspace-uuid>","template":"<template>"}}
+```
+
+Reload the plugin and start a fresh session. Use the coder-git skill.
+The workspace needs a writable home, POSIX shell and Git with credential-cache.
+Clone is single-branch. Fetch updates only the requested tracking ref.
+For push, check authorization and review the outgoing history first. Use
+GitHub rulesets for server-side protection. The tool accepts only a clean
+branch at the specified SHA and checks the published SHA. Use MCP for PRs.
+
+Each operation mints a fresh installation token limited to one repository
+and Contents read (write for push). The CLI transports it on SSH stdin to
+a temporary cache with a 180-second timeout. The plugin revokes it on exit.
+If Hermes is interrupted before revocation the token may remain valid for
+up to an hour. Only use trusted workspaces and profiles. Same-user processes
+can access the live cache. The temporary bare repository used for fetch
+and push requires space for Git history. Shell Git does not inherit a login.
+After an ambiguous push check the remote before retrying.
+
+Run `python3 -B -m unittest discover` here for offline tests.

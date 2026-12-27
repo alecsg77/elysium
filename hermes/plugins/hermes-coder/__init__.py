@@ -111,12 +111,21 @@ class Browser:
 
 def configure(parser):
     parser.add_argument("action", choices=["install", "setup", "status"])
-    parser.add_argument("--browser", action="store_true", help="Set up the optional browser CLI instead of MCP")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--git", action="store_true", help="Set up the Git CLI grant")
+    mode.add_argument("--browser", action="store_true", help="Set up the optional browser CLI instead of MCP")
 
 
 def manage(args):
     """Operator-only CLI. Credentials must never become model arguments."""
     try:
+        if args.git or args.browser:
+            home = Path(get_hermes_home())
+            mode = "git" if args.git else "browser"
+            other = "browser" if args.git else "git"
+            if (home / (".coder-" + other) / "grant.json").is_file():
+                sys.exit("Use separate Hermes profiles for Git and browser CLI grants")
+            bridge.STATE = home / (".coder-" + mode)
         if args.action == "install":
             bridge.client.install(bridge.STATE)
             print(f"Installed Coder {bridge.client.VERSION}")
@@ -124,9 +133,9 @@ def manage(args):
             if sys.stdin.isatty():
                 sys.exit("Pipe the enrollment from the operator workstation")
             bundle = json.load(sys.stdin)
-            if bundle["purpose"] != ("browser" if args.browser else "mcp"):
+            if bundle["purpose"] != (mode if args.git or args.browser else "mcp"):
                 sys.exit("Use matching enrollment and setup modes")
-            if args.browser:
+            if args.browser or args.git:
                 bridge.setup(bundle)
             else:
                 mcp_setup.setup(bundle)
@@ -135,7 +144,7 @@ def manage(args):
             status = {"mcp_configured": mcp_setup.configured(), "browser": None}
             if (bridge.STATE / "grant.json").is_file():
                 grant = bridge.current()
-                status["browser"] = {key: grant[key] for key in
+                status[bridge.STATE.name.removeprefix(".coder-")] = {key: grant[key] for key in
                                      ("url", "owner", "client", "secret_id", "expires", "renew_after")}
             print(json.dumps(status))
     except Exception as exc:
@@ -148,10 +157,21 @@ def register(ctx):
     ctx.register_cli_command("coder", "Install and authorize Coder for this profile", configure, manage)
     ctx.register_skill("coder", ROOT / "skills/coder/SKILL.md",
                        description="Manage Coder workspaces through native MCP tools.")
+    if (home / ".coder-git" / "grant.json").is_file():
+        if (bridge.STATE / "grant.json").is_file():
+            raise RuntimeError("Separate Git and browser CLI grants by profile")
+        from . import github_git
+        bridge.STATE = home / ".coder-git"
+        ctx.register_tool(name="coder_git", toolset="coder-git", schema=github_git.SCHEMA, handler=github_git.handle)
+        ctx.register_skill("coder-git", ROOT / "skills/coder-git/SKILL.md",
+                           description="Clone, fetch and push with ephemeral GitHub App credentials.")
+        ctx.register_idle_task("renew", lambda run: bridge.renew(), interval_hours=6,
+                               min_idle_hours=0, first_run="immediate")
+        return
     if not (bridge.STATE / "grant.json").is_file():
         return
     browser = Browser(home)
-    ctx.register_tool(name="coder_browser", toolset="coder", schema=SCHEMA, handler=browser.handle)
+    ctx.register_tool(name="coder_browser", toolset="coder-browser", schema=SCHEMA, handler=browser.handle)
     ctx.register_skill("coder-browser", ROOT / "skills/coder-browser/SKILL.md",
                        description="Operate a named Coder browser and exchange documents safely.")
     ctx.on_unload(browser.unload)
