@@ -71,12 +71,14 @@ def credentials(*, idle=False):
         return exchange(grant, grant_type="refresh_token", refresh_token=grant["refresh"])
 
 
-def coder(*args, tunnel=False, **kwargs):
+def coder(*args, tunnel=False, stdio_proxy=False, **kwargs):
     grant = credentials()
     env = {"HOME": str(STATE), "PATH": os.defpath, "CODER_URL": grant["url"],
            "CODER_SESSION_TOKEN": grant["access"]}
     # Avoid exposing other host credentials to the CLI or printing its environment.
     command = [STATE / f"coder-{client.VERSION}", *args]
+    if stdio_proxy:
+        os.execve(command[0], command, env)
     if tunnel:
         return subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -98,7 +100,7 @@ def workspace(name, template="browser"):
     raise RuntimeError("Expected the requested workspace and template owned by the configured identity")
 
 
-def transition(name, uid, action):
+def transition(name, uid, action, template="browser"):
     # The interactive CLI also queries organization membership. The build API
     # accepts existing parameters with only workspace access + operation.
     target = {"start": "running", "stop": "stopped"}[action]
@@ -112,7 +114,7 @@ def transition(name, uid, action):
     build = response.json()["id"]
     deadline = time.monotonic() + 180
     while time.monotonic() < deadline:
-        current, latest, status = workspace(name)
+        current, latest, status = workspace(name, template)
         if (current, latest) != (uid, build) or status in ("failed", "canceled", "deleted"):
             raise RuntimeError("Workspace build changed or failed")
         if status == target:

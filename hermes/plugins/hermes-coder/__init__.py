@@ -162,6 +162,8 @@ def register(ctx):
             raise RuntimeError("Separate Git and browser CLI grants by profile")
         from . import github_git
         bridge.STATE = home / ".coder-git"
+        from .coder_ssh import CoderSSHProvider
+        ctx.register_terminal_environment_provider(CoderSSHProvider())
         ctx.register_tool(name="coder_git", toolset="coder-git", schema=github_git.SCHEMA, handler=github_git.handle)
         ctx.register_skill("coder-git", ROOT / "skills/coder-git/SKILL.md",
                            description="Clone, fetch and push with ephemeral GitHub App credentials.")

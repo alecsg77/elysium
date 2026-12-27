@@ -190,3 +190,24 @@ and push requires space for Git history. Shell Git does not inherit a login.
 After an ambiguous push check the remote before retrying.
 
 Run `python3 -B -m unittest discover` here for offline tests.
+
+### Optional SSH terminal for development
+
+In a dedicated Git profile, set `"ssh_user": "coder"` on exactly one
+approved entry in `workspaces.json`. Use the actual workspace username.
+Set `terminal.backend` to `coder_ssh` and `terminal.cwd` to its absolute
+home directory in the profile. Reload the plugin and start a fresh session.
+Start the workspace via Coder MCP before using the terminal. Check identity,
+working directory and checkout before editing. Close the session before
+stopping or rebuilding the workspace. Restore the previous terminal settings
+and remove `ssh_user` to revert.
+
+The provider uses Hermes SSHEnvironment and its private command builder
+(tested with Hermes 0.23.5). Recheck terminal dispatch after upgrades.
+It requires the SSH client on Hermes and Bash in the workspace. The Coder
+agent supplies SSH over the CLI stdio proxy. New connections check the
+owner, template, workspace ID and running build. First use trusts the host
+key over the authenticated Coder connection and records it per build.
+No agent forwarding, automatic profile file sync or SendEnv forwarding.
+Existing file tool write restrictions still apply. Use coder_git for remote
+Git operations. Keep browser profiles on the dedicated browser tool.
