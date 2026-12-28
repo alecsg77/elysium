@@ -23,6 +23,14 @@ variable "namespace" {
 data "coder_workspace" "me" {}
 data "coder_workspace_owner" "me" {}
 
+data "coder_parameter" "docker" {
+  name         = "docker"
+  display_name = "Local Docker via Envbox"
+  description  = "Requires a privileged outer container. Use only for trusted projects. Docker data is temporary."
+  type         = "bool"
+  default      = "false"
+  mutable      = false
+}
 
 data "coder_parameter" "cpu" {
   name         = "cpu"
@@ -62,6 +70,25 @@ data "coder_parameter" "disk" {
 }
 
 locals {
+  docker = tobool(data.coder_parameter.docker.value)
+  # Envbox 0.6.10 maps inner UID/GID 1000 to 101000 in the outer pod.
+  seed_id        = local.docker ? 101000 : 1000
+  base           = { image = "codercom/enterprise-base:ubuntu-20261228" }
+  envbox         = { image = "ghcr.io/coder/envbox:0.6.10" }
+  workspace_path = "/nix/var/nix/gcroots/workspace-cli/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+  bootstrap      = <<-SH
+    export PATH=${local.workspace_path}
+    export CODER_AGENT_DEVCONTAINERS_DISCOVERY_AUTOSTART_ENABLE=false
+    ${coder_agent.main.init_script}
+  SH
+  docker_mounts = {
+    inner-config     = "/etc/coder-inner-docker"
+    inner-docker     = "/var/lib/coder/docker"
+    inner-containers = "/var/lib/coder/containers"
+    outer-docker     = "/var/lib/docker"
+    outer-containers = "/var/lib/containers"
+    sysbox           = "/var/lib/sysbox"
+  }
   name = "developer-${data.coder_workspace.me.id}"
   labels = {
     "app.kubernetes.io/name" = "coder-developer"
@@ -74,6 +101,9 @@ resource "coder_agent" "main" {
   os   = "linux"
   arch = "amd64"
   dir  = "/home/coder"
+  env = {
+    NIX_CONFIG = "experimental-features = nix-command flakes\nmax-jobs = 1\ncores = ${data.coder_parameter.cpu.value}"
+  }
   display_apps {
     vscode                 = false
     vscode_insiders        = false
@@ -147,20 +177,20 @@ resource "kubernetes_deployment_v1" "developer" {
         enable_service_links            = false
         node_selector                   = { "kubernetes.io/arch" = "amd64" }
         security_context {
-          run_as_user            = 1000
-          run_as_group           = 1000
-          run_as_non_root        = true
-          fs_group               = 1000
+          fs_group               = local.seed_id
           fs_group_change_policy = "OnRootMismatch"
-          seccomp_profile {
-            type = "RuntimeDefault"
-          }
         }
         init_container {
           name    = "seed-nix"
           image   = "nixos/nix:2.36.1@sha256:c6d705b3a31501522d4492c4c136d785618a593ea0f30a6be1cbf3e5d8e0fc90"
           command = ["/bin/sh", "-ec", file("${path.module}/seed-nix.sh")]
           security_context {
+            run_as_user     = local.seed_id
+            run_as_group    = local.seed_id
+            run_as_non_root = true
+            seccomp_profile {
+              type = "RuntimeDefault"
+            }
             allow_privilege_escalation = false
             capabilities {
               drop = ["ALL"]
@@ -170,27 +200,58 @@ resource "kubernetes_deployment_v1" "developer" {
             name       = "nix"
             mount_path = "/seed"
           }
+          dynamic "volume_mount" {
+            for_each = local.docker ? [1] : []
+            content {
+              name       = "inner-config"
+              mount_path = "/config"
+            }
+          }
         }
         container {
           name    = "dev"
-          image   = "codercom/enterprise-base:ubuntu-20261228"
-          command = ["sh", "-c", coder_agent.main.init_script]
+          image   = local.docker ? local.envbox.image : local.base.image
+          command = local.docker ? ["/envbox", "docker"] : ["sh", "-c", local.bootstrap]
           env {
             name  = "CODER_AGENT_TOKEN"
             value = coder_agent.main.token
           }
-          env {
-            name  = "PATH"
-            value = "/nix/var/nix/gcroots/workspace-cli/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-          }
-          env {
-            name  = "NIX_CONFIG"
-            value = "experimental-features = nix-command flakes\nmax-jobs = 1\ncores = ${data.coder_parameter.cpu.value}"
+          dynamic "env" {
+            for_each = local.docker ? tomap({
+              CODER_AGENT_URL        = data.coder_workspace.me.access_url
+              CODER_INNER_IMAGE      = local.base.image
+              CODER_INNER_USERNAME   = "coder"
+              CODER_INNER_HOSTNAME   = data.coder_workspace.me.name
+              CODER_BOOTSTRAP_SCRIPT = local.bootstrap
+              # Envbox assigns the user only to mount sources directly under /home.
+              CODER_MOUNTS   = "/home/coder:/home/coder,/home/nix:/nix,/etc/coder-inner-docker:/etc/docker:ro"
+              CODER_ADD_FUSE = "false"
+              CODER_ADD_TUN  = "false"
+              CODER_CPUS     = data.coder_parameter.cpu.value
+              CODER_MEMORY   = tostring(tonumber(data.coder_parameter.memory.value) * 1073741824)
+            }) : tomap({})
+            content {
+              name  = env.key
+              value = env.value
+            }
           }
           security_context {
-            allow_privilege_escalation = false
-            capabilities {
-              drop = ["ALL"]
+            privileged                 = local.docker
+            allow_privilege_escalation = local.docker
+            run_as_user                = local.docker ? 0 : 1000
+            run_as_group               = local.docker ? 0 : 1000
+            run_as_non_root            = !local.docker
+            dynamic "seccomp_profile" {
+              for_each = local.docker ? [] : [1]
+              content {
+                type = "RuntimeDefault"
+              }
+            }
+            dynamic "capabilities" {
+              for_each = local.docker ? [] : [1]
+              content {
+                drop = ["ALL"]
+              }
             }
           }
           resources {
@@ -203,8 +264,22 @@ resource "kubernetes_deployment_v1" "developer" {
           }
           volume_mount {
             name       = "nix"
-            mount_path = "/nix"
+            mount_path = local.docker ? "/home/nix" : "/nix"
             sub_path   = "nix"
+          }
+          dynamic "volume_mount" {
+            for_each = local.docker ? local.docker_mounts : {}
+            content {
+              name       = volume_mount.key
+              mount_path = volume_mount.value
+            }
+          }
+        }
+        dynamic "volume" {
+          for_each = local.docker ? local.docker_mounts : {}
+          content {
+            name = volume.key
+            empty_dir {}
           }
         }
         dynamic "volume" {

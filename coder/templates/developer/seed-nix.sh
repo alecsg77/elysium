@@ -14,3 +14,8 @@ nix --extra-experimental-features 'nix-command read-only-local-store' copy \
 
 # Keep the CLI alive across garbage collection and switch only after a successful copy.
 ln -sfnT "$package" /seed/nix/var/nix/gcroots/workspace-cli
+
+# Keep Docker 29 on the classic storage driver inside Sysbox only.
+if [ -d /config ]; then
+  printf '%s\n' '{"features":{"containerd-snapshotter":false}}' > /config/daemon.json
+fi

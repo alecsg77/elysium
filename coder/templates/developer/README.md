@@ -1,8 +1,8 @@
 ---
 display_name: Developer
-description: Run an unprivileged Linux workspace with persistent home and Nix storage, SSH, port forwarding and Docker clients.
+description: Persistent home and Nix storage with SSH, port forwarding and optional local Docker via Envbox.
 verified: false
-tags: [kubernetes, nix, development]
+tags: [kubernetes, nix, docker, development]
 ---
 # Developer
 
@@ -16,7 +16,7 @@ Use a Linux amd64 node and an existing workspace namespace. The Coder
 provisioner needs in-cluster access to manage Deployments and persistent
 volume claims there. The default storage class must support ReadWriteOnce
 and writable volumes for UID and GID 1000. Allow space for both the checkout
-and the dependencies in the store. A cold start needs access to the two
+and the dependencies in the store. A cold start needs access to the selected
 container images and the package sources required by the project.
 
 ## Architecture
@@ -30,8 +30,8 @@ downloads still use signature checks. Keep the image digest pinned and
 review updates to the bootstrap, including the experimental read-only
 store interface. The CLI is a garbage collection root.
 
-The workspace runs without a privileged container, host mounts or a
-mounted Kubernetes ServiceAccount token. It uses Coder's built-in SSH
+The default mode runs as UID 1000 with all capabilities dropped. Both modes
+omit host mounts and the Kubernetes ServiceAccount token and use Coder's SSH
 transport. Supply repository credentials through the project's approved
 workflow. The template does not clone projects, inject personal GitHub
 credentials or run checkout hooks automatically.
@@ -54,34 +54,65 @@ the store. Store garbage collection can remove cached project dependencies.
 A project requiring local sandboxed builds may need capabilities unavailable
 in a restricted pod. Check the binary cache first.
 
-## Docker and Dev Containers
+## Local Docker
 
-The base image supplies Docker CLI, Compose and Buildx. For a tool image
-or a test service, select an explicitly provisioned, isolated Docker engine
-with an authenticated context. Treat access to that engine as privileged.
-No daemon or connection credentials are provisioned by this template.
+Choose Docker at creation time for builds, Compose, local bind mounts or
+test services. Keep the default for projects that only need Nix. The mode
+is fixed because the on-disk user IDs differ. Create a fresh workspace to
+switch modes. Never attach disks from one mode directly to the other.
+
+**Restrict template access to trusted users.** Anyone who can select Docker
+can request a privileged outer [Envbox](https://github.com/coder/envbox)
+container. The namespace must permit this. Envbox runs its own Sysbox and
+starts the same base image with an inner Docker daemon. The agent runs as
+the inner user. No host Docker socket or node runtime installation is needed.
+The inner Docker configuration uses the classic image store for compatibility
+with nested Docker 29. Allow extra memory and ephemeral storage for builds.
+Images, containers and Docker volumes disappear when the pod is replaced.
+Keep durable files under the workspace home.
+
+The seed runs as UID 101000 in Docker mode. Envbox adds 100000 to inner
+UID 1000 and assigns user ownership to mount sources directly under
+`/home`. The outer `/home/nix` mount becomes `/nix` inside. Recheck
+[the mapping](https://github.com/coder/envbox/blob/0.6.10/cli/docker.go)
+and repeat the start and restart checks on upgrades.
+
+In a disposable workspace, verify the server and a local bind mount before
+running project code. Repeat after stopping and starting the workspace.
+Confirm that the Nix shell still works and that Docker starts clean.
 
 ```sh
-docker context ls
-docker --context project-engine version
-docker --context project-engine compose config --quiet
+nix --version
+test -w /nix/store
+docker version
+docker compose version
+docker buildx version
+mkdir -p "$HOME/docker-check"
+printf 'ok\n' > "$HOME/docker-check/result"
+docker run --rm -v "$HOME/docker-check:/check:ro" alpine cat /check/result
 ```
 
-A remote engine resolves bind mounts on its own host and publishes ports
-there. Send a build context or use named volumes for data. Check network
-reachability separately before relying on workspace port forwarding.
+## Existing Dev Containers
 
-For migration, keep the old workspace until the new one passes the same
-build, tests and restart checks on a clean checkout.
+With Docker enabled, use the [Dev Container CLI](https://github.com/devcontainers/cli)
+inside the workspace. Include `devcontainer` in the project's locked Nix
+shell for repeatable CLI access. For example, from that shell in a reviewed
+checkout with a Dev Container definition, run the following commands.
 
-- Map CLI-only Features and version pins to Nix packages. Move required
-  lifecycle steps into explicit, repeatable project tasks.
-- Review Dockerfile system changes, identity, network assumptions, mounts
-  and environment variables individually. Keep secrets out of the flake.
-- Where the project requires Docker Compose, local bind mounts or a nested
-  development container, evaluate [Coder Dev Containers](https://coder.com/docs/admin/integrations/devcontainers)
-  on a dedicated Docker-capable workspace. [Envbox](https://github.com/coder/envbox)
-  bundles Sysbox and needs a privileged outer container in the existing
-  template. It has a separate trust boundary and lifecycle.
-- Retain Envbuilder for repositories that still need their image and Features
-  built into the workspace. Developer does not interpret devcontainer.json.
+```sh
+devcontainer read-configuration --workspace-folder .
+devcontainer up --workspace-folder .
+devcontainer exec --workspace-folder . id
+```
+
+This runs a child container without Envbuilder. SSH still lands in the parent
+workspace. Use `devcontainer exec` for commands in the child. Automatic
+startup of discovered projects is disabled. [Coder UI integration](https://coder.com/docs/admin/integrations/devcontainers/integration)
+also needs the CLI on the agent's PATH outside the project shell.
+
+Review Features, Dockerfile, Compose, user IDs, hooks and required environment
+variables first. Bind sources resolve inside the workspace. Remove or adapt
+machine-specific mounts and credentials before startup. Never create a
+blanket credential mount to satisfy an existing definition. Keep the previous
+workspace until build, tests, port access and recreation work on a fresh
+checkout. Projects needing only CLI tools can instead adopt Nix directly.
