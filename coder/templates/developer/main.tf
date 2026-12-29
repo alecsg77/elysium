@@ -191,23 +191,22 @@ resource "kubernetes_deployment_v1" "developer" {
             value = "codercom/enterprise-node:ubuntu-20261228"
           }
           env {
-            name = "CODER_BOOTSTRAP_SCRIPT"
-            # The inner image mounts tmpfs during boot. A late mount hides the agent's sync socket.
-            value = <<-EOT
-              timeout 60 sh -c 'until mountpoint -q /tmp; do sleep 1; done' || exit 1
-              ${coder_agent.main.init_script}
-            EOT
+            name  = "CODER_BOOTSTRAP_SCRIPT"
+            value = coder_agent.main.init_script
           }
           dynamic "env" {
             for_each = {
-              CODER_AGENT_URL      = data.coder_workspace.me.access_url
-              CODER_INNER_USERNAME = "coder"
-              CODER_INNER_HOSTNAME = data.coder_workspace.me.name
-              CODER_MOUNTS         = "/home/coder:/home/coder,/etc/coder-inner-docker:/etc/docker:ro"
-              CODER_ADD_FUSE       = "false"
-              CODER_ADD_TUN        = "false"
-              CODER_CPUS           = data.coder_parameter.cpu.value
-              CODER_MEMORY         = tostring(tonumber(data.coder_parameter.memory.value) * 1073741824)
+              # Keep the agent and sync clients on the same socket across late /tmp mounts.
+              CODER_AGENT_SOCKET_PATH = "/home/coder/.coder/agent.sock"
+              CODER_INNER_ENVS        = "CODER_AGENT_SOCKET_PATH"
+              CODER_AGENT_URL         = data.coder_workspace.me.access_url
+              CODER_INNER_USERNAME    = "coder"
+              CODER_INNER_HOSTNAME    = data.coder_workspace.me.name
+              CODER_MOUNTS            = "/home/coder:/home/coder,/etc/coder-inner-docker:/etc/docker:ro"
+              CODER_ADD_FUSE          = "false"
+              CODER_ADD_TUN           = "false"
+              CODER_CPUS              = data.coder_parameter.cpu.value
+              CODER_MEMORY            = tostring(tonumber(data.coder_parameter.memory.value) * 1073741824)
             }
             content {
               name  = env.key

@@ -32,9 +32,10 @@ Review its Dockerfile, Features, lifecycle commands and mounts. Start each
 approved project from the dashboard or the main agent. Discovery and automatic
 startup follow Coder defaults.
 
-The pinned inner image mounts a temporary filesystem at `/tmp`. The bootstrap
-waits up to 60 seconds for that mount before starting the agent so its sync
-socket remains visible to the CLI installer. Recheck this on image changes.
+Envbox forwards `CODER_AGENT_SOCKET_PATH` to the inner container so the agent
+and CLI installer share a socket outside `/tmp`, even if the image mounts
+tmpfs late in boot. On first start and after restart, verify the agent is
+ready and run `coder exp sync ping` from the parent workspace.
 
 ```sh
 coder ssh example.main
