@@ -33,6 +33,10 @@ resources:
 
 configMapGenerator:
   - name: hermes-agent-config
+    options:
+      # Keep the generated configuration available during the workload handoff.
+      annotations:
+        kustomize.toolkit.fluxcd.io/prune: disabled
     files:
       - config.yaml=hermes-agent-config.yaml
       - managed.yaml=hermes-agent-managed.yaml

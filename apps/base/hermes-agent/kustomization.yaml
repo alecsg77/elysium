@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - deployment.yaml
   - pvc.yaml
+  - resourceset-image-automation.yaml
