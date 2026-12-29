@@ -32,10 +32,12 @@ Review its Dockerfile, Features, lifecycle commands and mounts. Start each
 approved project from the dashboard or the main agent. Discovery and automatic
 startup follow Coder defaults.
 
-Envbox forwards `CODER_AGENT_SOCKET_PATH` to the inner container so the agent
-and CLI installer share a socket outside `/tmp`, even if the image mounts
-tmpfs late in boot. On first start and after restart, verify the agent is
-ready and run `coder exp sync ping` from the parent workspace.
+The inner image can mount tmpfs over `/tmp` during startup. Envbox forwards
+`CODER_AGENT_SOCKET_PATH` and `CODER_AGENT_SCRIPT_DATA_DIR` so both the sync
+socket and the CLI installer's working directory remain visible. Script data
+lives under `/var/tmp` in the inner container, outside the persistent home.
+On first start and after restart, check that the agent is ready and run
+`coder exp sync ping` and `devcontainer --version` in the parent workspace.
 
 ```sh
 coder ssh example.main
