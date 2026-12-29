@@ -29,8 +29,12 @@ ReadWriteOnce support and registry access for the images and CLI.
 
 Place each Git checkout in a separate directory under the workspace home.
 Review its Dockerfile, Features, lifecycle commands and mounts. Start each
-approved project from the dashboard or the main agent. Discovery is enabled
-and automatic startup of discovered definitions is disabled.
+approved project from the dashboard or the main agent. Discovery and automatic
+startup follow Coder defaults.
+
+The pinned inner image mounts a temporary filesystem at `/tmp`. The bootstrap
+waits up to 60 seconds for that mount before starting the agent so its sync
+socket remains visible to the CLI installer. Recheck this on image changes.
 
 ```sh
 coder ssh example.main

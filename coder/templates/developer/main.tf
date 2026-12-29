@@ -191,8 +191,12 @@ resource "kubernetes_deployment_v1" "developer" {
             value = "codercom/enterprise-node:ubuntu-20261228"
           }
           env {
-            name  = "CODER_BOOTSTRAP_SCRIPT"
-            value = coder_agent.main.init_script
+            name = "CODER_BOOTSTRAP_SCRIPT"
+            # The inner image mounts tmpfs during boot. A late mount hides the agent's sync socket.
+            value = <<-EOT
+              timeout 60 sh -c 'until mountpoint -q /tmp; do sleep 1; done' || exit 1
+              ${coder_agent.main.init_script}
+            EOT
           }
           dynamic "env" {
             for_each = {
