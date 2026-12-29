@@ -6,6 +6,10 @@ uses the remote Coder MCP server directly. The optional
 `coder_browser` tool, a local tunnel and an idle refresh task. Neither mode
 changes the default browser. Use synthetic data during commissioning.
 
+When selecting toolsets explicitly, use `coder` for the MCP server and
+`coder-browser` for the optional browser tools. Hermes resolves plugin
+toolsets first, so naming the browser toolset `coder` hides the MCP tools.
+
 ## Install
 
 Use a reviewed full Git SHA. Run as the gateway user in the persistent
