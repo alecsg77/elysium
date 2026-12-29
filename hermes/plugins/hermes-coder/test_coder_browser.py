@@ -213,5 +213,18 @@ class BrowserTest(unittest.TestCase):
         self.assertEqual(local.read_bytes(), b"fixture")
 
 
+class TransitionTest(unittest.TestCase):
+    def test_poll_selected_template(self):
+        bridge = importlib.import_module("test_bridge.coder_bridge")
+        grant = dict(url="https://coder.invalid", access="fixture")
+        with patch.object(bridge, "credentials", return_value=grant), \
+                patch.object(bridge.requests, "post") as post, \
+                patch.object(bridge, "workspace", return_value=("uid", "build", "running")) as poll:
+            post.return_value.status_code = 201
+            post.return_value.json.return_value = {"id": "build"}
+            self.assertEqual(bridge.transition("project", "uid", "start", "dev"), "build")
+            poll.assert_called_once_with("project", "dev")
+
+
 if __name__ == "__main__":
     unittest.main()

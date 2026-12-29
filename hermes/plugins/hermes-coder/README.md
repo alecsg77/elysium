@@ -154,3 +154,78 @@ fallback. No other agent adapter is installed by this package.
 
 Run `python3 test_coder_browser.py` for offline bridge tests. Verify the
 plugin directory with `hermes plugins validate` and `hermes plugins doctor`.
+
+## GitHub Git operations (optional)
+
+Use a separate trusted developer profile with the official GitHub MCP server
+configured for GitHub.com using its App ID, installation ID and private key
+path flags. The installation must grant Contents read/write on the selected
+repositories. The plugin uses the same key on Hermes via PyJWT and the
+profile MCP configuration API. It never copies the key to Coder.
+
+Keep the Coder MCP enrollment for workspace lifecycle and local commands.
+For Git, repeat the CLI enrollment above with its own OAuth application.
+Pipe `enroll.py --git` to `hermes coder setup --git` in the intended
+profile. Browser and Git CLI grants require separate profiles. Place
+`workspaces.json` in that profile's private `.coder-git` directory, e.g.
+
+```json
+{"example":{"owner":"developer","id":"<workspace-uuid>","template":"<template>"}}
+```
+
+Reload the plugin and start a fresh session. Use the coder-git skill.
+The workspace needs a writable home, POSIX shell and Git with credential-cache.
+Clone is single-branch. Fetch updates only the requested tracking ref.
+For push, check authorization and review the outgoing history first. Use
+GitHub rulesets for server-side protection. The tool accepts only a clean
+branch at the specified SHA and checks the published SHA. Use MCP for PRs.
+
+Each operation mints a fresh installation token limited to one repository
+and Contents read (write for push). The CLI transports it on SSH stdin to
+a temporary cache with a 180-second timeout. The plugin revokes it on exit.
+If Hermes is interrupted before revocation the token may remain valid for
+up to an hour. Only use trusted workspaces and profiles. Same-user processes
+can access the live cache. The temporary bare repository used for fetch
+and push requires space for Git history. Shell Git does not inherit a login.
+After an ambiguous push check the remote before retrying.
+
+Run `python3 -B -m unittest discover` here for offline tests.
+
+### Optional SSH terminal for development
+
+In a dedicated Git profile, set `"ssh_user": "coder"` on exactly one
+approved entry in `workspaces.json`. Use the actual workspace username.
+Set `terminal.backend` to `coder_ssh` and `terminal.cwd` to its absolute
+home directory in the profile. Reload the plugin and start a fresh session.
+Start the workspace via Coder MCP before using the terminal. Check identity,
+working directory and checkout before editing. Close the session before
+stopping or rebuilding the workspace. Restore the previous terminal settings
+and remove `ssh_user` to revert.
+
+The provider uses Hermes SSHEnvironment and its private command builder
+(tested with Hermes 0.23.5). Recheck terminal dispatch after upgrades.
+It requires the SSH client on Hermes and Bash in the workspace. The Coder
+agent supplies SSH over the CLI stdio proxy. New connections check the
+owner, template, workspace ID and running build. First use trusts the host
+key over the authenticated Coder connection and records it per build.
+No agent forwarding, automatic profile file sync or SendEnv forwarding.
+Existing file tool write restrictions still apply. Use coder_git for remote
+Git operations. Keep browser profiles on the dedicated browser tool.
+
+
+### Direct SSH for Dev Containers
+
+For a workspace with a parent agent named `main`, add an optional
+`ssh_agents` map to its existing approved entry in `workspaces.json`.
+For example, `"ssh_agents": {"frontend": "node", "backend": "vscode"}`
+maps Coder sub-agent names to their remote Unix users. A nonempty map
+selects `.main` for the workspace terminal and authenticated Git. Without
+the map the original single-agent address is preserved.
+
+The foreground terminal routes an explicit working directory such as
+`/workspaces/frontend/src` to the corresponding sub-agent via Coder SSH.
+Each call opens a fresh project connection and checks the same workspace
+and build as the parent. Use the standard `/workspaces/<agent>` layout,
+Bash and distinct agent names. Other layouts need separate configuration
+work. The map controls routing and does not isolate a user with Docker
+access on the parent. Review the project definition before starting it.

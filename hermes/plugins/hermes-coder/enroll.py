@@ -88,7 +88,9 @@ def prepare(url, owner, app_name, admin, browser=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--browser", action="store_true", help="Separate grant for the optional CLI")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--git", action="store_true", help="Separate CLI grant for Git")
+    mode.add_argument("--browser", action="store_true", help="Separate grant for the optional CLI")
     parser.add_argument("--url", help="Trusted HTTPS origin of the same Coder deployment")
     parser.add_argument("--owner", required=True)
     parser.add_argument("--app", required=True)
@@ -99,6 +101,9 @@ if __name__ == "__main__":
     server = origin(args.url or (args.config_dir / "url").read_text().strip())
     token = (args.config_dir / "session").read_text().strip()
     try:
-        json.dump(prepare(server, args.owner, args.app, token, args.browser), sys.stdout)
+        bundle = prepare(server, args.owner, args.app, token, args.browser or args.git)
+        if args.git:
+            bundle["purpose"] = "git"
+        json.dump(bundle, sys.stdout)
     except requests.RequestException:
         sys.exit("Coder enrollment request failed")
