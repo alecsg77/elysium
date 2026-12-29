@@ -31,6 +31,16 @@ class BrowserTest(unittest.TestCase):
         self.path.write_text(json.dumps(self.grant))
         self.scope = module.enroll.SCOPE
 
+    def test_isolated_endpoint_resolution(self):
+        cdp = importlib.import_module("test_bridge.cdp")
+        current, legacy = Mock(), Mock()
+        for module, expected in [(current, current), (None, legacy)]:
+            with patch.dict(sys.modules, {"browser.session_cdp": module, "tools.browser_session_cdp": legacy}):
+                self.assertIs(cdp.cdp_endpoint(), expected.get_cdp_override_raw.return_value)
+        with patch("builtins.__import__", side_effect=ModuleNotFoundError(name="dependency")):
+            with self.assertRaises(ModuleNotFoundError):
+                cdp.cdp_endpoint()
+
     def test_browser_does_not_shadow_native_mcp_alias(self):
         constants = Mock()
         constants.get_hermes_home.return_value = self.root
