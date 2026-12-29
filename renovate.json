@@ -47,7 +47,7 @@
       "customType": "regex",
       "managerFilePatterns": ["/^coder/templates/.+\\.tf$/"],
       "matchStrings": [
-        "\\s+image\\s*=\\s*\"(?<depName>[a-zA-Z0-9./_-]+):(?<currentValue>[a-zA-Z0-9._-]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?\""
+        "\\s+image\\s*=\\s*\"(?<depName>[a-zA-Z0-9./_-]+):(?<currentValue>[a-zA-Z0-9._-]+)\""
       ],
       "datasourceTemplate": "docker",
       "versioningTemplate": "docker"
