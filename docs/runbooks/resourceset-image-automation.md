@@ -10,6 +10,7 @@ Git remains the source of truth for image policy, charts, storage, networking, c
 
 The Gitless adapter is active for these workloads:
 
+- Hermes Agent (dedicated workload Kustomization).
 - `arkham`: bazarr, configarr, flaresolverr, lidarr, msmtpd, pihole, plex, prowlarr, qbittorrent, radarr, sonarr, unmonitorr.
 - `error-pages`: error-pages.
 - `n8n`: n8n.
@@ -62,6 +63,25 @@ Each migrated workload has `resourceset-image-automation.yaml` next to its curre
 4. The ConfigMap label `reconcile.fluxcd.io/watch: Enabled` triggers the consuming HelmRelease or Kustomization to reconcile promptly.
 
 For Helm workloads, the generated `values.yaml` is appended to `spec.valuesFrom`; the local `onechart` preserves the `repository:tag@digest` image form. n8n uses `postBuild.substituteFrom` with only valid substitution-variable keys.
+
+### Hermes Agent
+
+The provider checks daily for stable `v1.x.y` tags starting at `v1.1.2`.
+The `hermes-agent-workload` Kustomization reads `hermes-agent-image-auto`
+through a required `postBuild.substituteFrom` reference. Both containers use
+the same `${image}` value, including the registry digest. A new matching tag
+or a republished digest can restart the gateway without a Git change.
+
+Before the first handoff, check that the existing Deployment and generated
+configuration carry the prune protection and the image ConfigMap is ready.
+Afterwards verify both resources in the child inventory and their absence
+from the parent inventory. The parent still manages storage and access.
+Validate the child overlay separately with Flux substitution before rollout.
+
+To freeze, suspend the provider through Git. For a fixed version, replace both
+image placeholders with the verified tag and digest and remove the child
+ConfigMap reference in the same change. Check application data compatibility
+before downgrading. Keep the child as owner during rollback.
 
 ## Normal operations
 

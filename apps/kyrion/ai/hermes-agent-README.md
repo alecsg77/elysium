@@ -46,13 +46,13 @@ kubectl -n ai exec deployment/hermes-agent -c hermes -- \
 
 ## Configuration ownership
 
-On first boot only, [user defaults](hermes-agent-config.yaml) seed
+On first boot only, [user defaults](hermes-agent/hermes-agent-config.yaml) seed
 `/opt/data/config.yaml`. Edit model, memory, plugins and personal preferences
 through Hermes. Existing profiles keep their current values across pod replacements.
 Changing the seed affects new profiles only. Back up the profile before migration.
 Reverting to the former init container overwrites user edits on the next boot.
 
-[Managed settings](hermes-agent-managed.yaml) and the trusted proxy fragment
+[Managed settings](hermes-agent/hermes-agent-managed.yaml) and the trusted proxy fragment
 form the read-only `/etc/hermes/config.yaml`. These settings take precedence
 over matching keys already present on the volume. Keep listener, authentication
 and concurrency constraints here. Apply infrastructure changes through Flux.
