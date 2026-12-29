@@ -20,7 +20,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: install-config
-          image: docker.io/nousresearch/hermes-agent:v0.23.5
+          image: docker.io/nousresearch/hermes-agent:v1.1.2
           command: ["/bin/sh", "-ec"]
           args:
             - |
@@ -54,7 +54,7 @@ spec:
               readOnly: true
       containers:
         - name: hermes
-          image: docker.io/nousresearch/hermes-agent:v0.23.5
+          image: docker.io/nousresearch/hermes-agent:v1.1.2
           args: ["gateway", "run"]
           ports:
             - name: webapp
