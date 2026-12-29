@@ -31,7 +31,7 @@ spec:
     # Renovate's Flux manager updates the version and digest together.
     image:
       repository: ghcr.io/openclaw/openclaw
-      tag: "2026.12.18@sha256:8a6713e6a364ef4d624b4847e53839b2f637b93f07410e8aaae81feff6d8b8fb"
+      tag: "2026.12.22@sha256:dd00c94d73eb53d490a149841f0f4dd09781b3cc0f2ce282f9a89f404b75ce20"
     replicas: 1
     # Keep a single writer on openclaw-home-pvc during every rollout.
     strategy: Recreate
