@@ -7,6 +7,7 @@ resources:
   - namespace.yaml
   - ../../base/colibri
   - ../../base/hermes-agent
+  - hermes-agent-workload.yaml
   - ../../base/local-ai
   - ../../base/openclaw
   - ../../base/openwebui
@@ -32,17 +33,6 @@ resources:
   - paperclip-sealed-secret.yaml
 
 configMapGenerator:
-  - name: hermes-agent-config
-    options:
-      # Keep the generated configuration available during the workload handoff.
-      annotations:
-        kustomize.toolkit.fluxcd.io/prune: disabled
-    files:
-      - config.yaml=hermes-agent-config.yaml
-      - managed.yaml=hermes-agent-managed.yaml
-    literals:
-      - oidc-issuer=https://idp.${ts_net}
-      - webapp-hostname=hermes.${ts_net}
   - name: local-ai-helm-values
     files:
       - values.yaml=local-ai-values.yaml
@@ -70,7 +60,5 @@ configMapGenerator:
       disableNameSuffixHash: true
 
 patches:
-  - path: hermes-agent-api-patch.yaml
-  - path: hermes-kb-assets-patch.yaml
   - path: orca-hub-patch.yaml
   - path: paperclip-ingress-patch.yaml

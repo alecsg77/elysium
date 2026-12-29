@@ -1,0 +1,23 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: hermes-agent-workload
+spec:
+  interval: 1h
+  retryInterval: 5m
+  timeout: 10m
+  path: ./apps/kyrion/ai/hermes-agent
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  prune: true
+  deletionPolicy: Orphan
+  wait: true
+  postBuild:
+    # The outer reconciler supplies the hostname suffix. Image selection is local.
+    substitute:
+      ts_net: ${ts_net}
+    substituteFrom:
+      - kind: ConfigMap
+        name: hermes-agent-image-auto

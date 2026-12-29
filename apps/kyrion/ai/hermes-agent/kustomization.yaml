@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: ai
+
+resources:
+  - ../../../base/hermes-agent/workload
+
+configMapGenerator:
+  - name: hermes-agent-config
+    files:
+      - config.yaml=hermes-agent-config.yaml
+      - managed.yaml=hermes-agent-managed.yaml
+    literals:
+      - oidc-issuer=https://idp.${ts_net}
+      - webapp-hostname=hermes.${ts_net}
+
+patches:
+  - path: hermes-agent-api-patch.yaml
+  - path: hermes-kb-assets-patch.yaml
