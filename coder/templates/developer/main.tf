@@ -192,7 +192,7 @@ resource "kubernetes_deployment_v1" "developer" {
           }
           env {
             name  = "CODER_BOOTSTRAP_SCRIPT"
-            value = "export CODER_AGENT_DEVCONTAINERS_DISCOVERY_AUTOSTART_ENABLE=false\n${coder_agent.main.init_script}"
+            value = coder_agent.main.init_script
           }
           dynamic "env" {
             for_each = {
