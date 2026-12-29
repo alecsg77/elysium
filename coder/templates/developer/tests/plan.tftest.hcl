@@ -27,6 +27,8 @@ run "start" {
       !pod.automount_service_account_token &&
       pod.container[0].security_context[0].privileged &&
       pod.container[0].command[0] == "/envbox" &&
+      one([for e in pod.container[0].env : e.value if e.name == "CODER_INNER_ENVS"]) == "CODER_AGENT_SOCKET_PATH" &&
+      one([for e in pod.container[0].env : e.value if e.name == "CODER_AGENT_SOCKET_PATH"]) == "/home/coder/.coder/agent.sock" &&
       strcontains(pod.init_container[0].command[2], "containerd-snapshotter\":false") &&
       length(distinct([for m in pod.container[0].volume_mount : m.sub_path if m.name == "docker"])) == 4 &&
       alltrue([for v in pod.volume : length(v.host_path) == 0])

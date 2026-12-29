@@ -29,8 +29,13 @@ ReadWriteOnce support and registry access for the images and CLI.
 
 Place each Git checkout in a separate directory under the workspace home.
 Review its Dockerfile, Features, lifecycle commands and mounts. Start each
-approved project from the dashboard or the main agent. Discovery is enabled
-and automatic startup of discovered definitions is disabled.
+approved project from the dashboard or the main agent. Discovery and automatic
+startup follow Coder defaults.
+
+Envbox forwards `CODER_AGENT_SOCKET_PATH` to the inner container so the agent
+and CLI installer share a socket outside `/tmp`, even if the image mounts
+tmpfs late in boot. On first start and after restart, verify the agent is
+ready and run `coder exp sync ping` from the parent workspace.
 
 ```sh
 coder ssh example.main
