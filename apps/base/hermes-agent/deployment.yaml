@@ -2,6 +2,9 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: hermes-agent
+  # Retain this workload during the handoff to its own Flux Kustomization.
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   replicas: 1
   strategy:
@@ -20,7 +23,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: install-config
-          image: docker.io/nousresearch/hermes-agent:v0.23.5
+          image: docker.io/nousresearch/hermes-agent:v1.1.2
           command: ["/bin/sh", "-ec"]
           args:
             - |
@@ -54,7 +57,7 @@ spec:
               readOnly: true
       containers:
         - name: hermes
-          image: docker.io/nousresearch/hermes-agent:v0.23.5
+          image: docker.io/nousresearch/hermes-agent:v1.1.2
           args: ["gateway", "run"]
           ports:
             - name: webapp
