@@ -89,3 +89,12 @@ class GitTests(unittest.TestCase):
         self.bridge.coder.return_value = HEAD.encode()
         self.api.delete.return_value.status_code = 403
         self.assertIn("revocation", json.loads(git.handle(self.params))["error"])
+
+    def test_multi_agent_git_targets_parent(self):
+        path = self.bridge.STATE / "workspaces.json"
+        targets = json.loads(path.read_text())
+        targets["project"]["ssh_agents"] = {"demo": "dev"}
+        path.write_text(json.dumps(targets))
+        self.assertEqual(json.loads(git.handle(self.params))["sha"], HEAD)
+        self.assertEqual(self.bridge.coder.call_args.args[:4],
+                         ("ssh", "--disable-autostart", "project.main", "--"))

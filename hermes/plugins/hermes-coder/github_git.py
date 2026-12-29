@@ -169,7 +169,9 @@ def run(workspace, action, repository, directory, branch, sha=""):
         if action == "push" and branch == default:
             raise Refused("Default branch push forbidden")
         credential = f"protocol=https\nhost=github.com\npath={repository}.git\nusername=x-access-token\npassword={token}\n\n"
-        result = bridge.coder("ssh", workspace, "--", command, input=credential.encode(), stdout=subprocess.PIPE)
+        host = workspace + ".main" if target.get("ssh_agents") else workspace
+        result = bridge.coder("ssh", "--disable-autostart", host, "--", command,
+                              input=credential.encode(), stdout=subprocess.PIPE)
     head = result.decode().strip()
     if not re.fullmatch("[a-f0-9]{40}", head) or (action == "push" and head != sha):
         raise Refused("Unconfirmed SHA. Inspect remote state.")

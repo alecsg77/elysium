@@ -11,14 +11,32 @@ from . import coder_bridge as bridge, ssh_proxy
 
 
 class CoderSSH(SSHEnvironment):
-    def __init__(self, cwd, timeout, persistent=True):
-        target = ssh_proxy.destination(bridge)
-        _, user, build = target
+    def __init__(self, cwd, timeout, persistent=True, *, agent="", parent=None):
+        target = ssh_proxy.destination(bridge, agent)
+        address, user, build = target
+        workspace, _, suffix = address.partition(".")
+        self.pinned = (workspace, build)
+        self.agent = agent
+        if parent and self.pinned != parent:
+            raise RuntimeError("Workspace changed, reopen the terminal")
         args = [sys.executable, "-IB", str(Path(ssh_proxy.__file__).resolve()), str(bridge.STATE), *target]
         # OpenSSH expands percent tokens even inside shell quotes.
         self.proxy = shlex.join(args).replace("%", "%%")
-        super().__init__(host="coder-" + build, user=user, cwd=cwd or "~", timeout=timeout,
+        super().__init__(host="coder-" + build + ("-" + suffix if suffix else ""), user=user, cwd=cwd or "~", timeout=timeout,
                          sync_files=False, persistent=persistent)
+
+    def execute(self, command, cwd="", **kwargs):
+        agent = ssh_proxy.project_agent(cwd)
+        if self.agent or not agent:
+            return super().execute(command, cwd=cwd, **kwargs)
+        # One foreground command per child connection. Never change the shared
+        # terminal's target, inherit another project's cwd or retry on main.
+        child = CoderSSH(cwd, self.timeout, persistent=False, agent=agent, parent=self.pinned)
+        try:
+            kwargs.update(allow_cwd_fallback=False, yield_handler=None)
+            return child.execute(command, cwd=cwd, **kwargs)
+        finally:
+            child.cleanup()
 
     def _build_ssh_command(self, extra_args=None, send_env=()):
         # Coder authorizes the tunnel. Keep host identities and Hermes env local.

@@ -211,3 +211,21 @@ key over the authenticated Coder connection and records it per build.
 No agent forwarding, automatic profile file sync or SendEnv forwarding.
 Existing file tool write restrictions still apply. Use coder_git for remote
 Git operations. Keep browser profiles on the dedicated browser tool.
+
+
+### Direct SSH for Dev Containers
+
+For a workspace with a parent agent named `main`, add an optional
+`ssh_agents` map to its existing approved entry in `workspaces.json`.
+For example, `"ssh_agents": {"frontend": "node", "backend": "vscode"}`
+maps Coder sub-agent names to their remote Unix users. A nonempty map
+selects `.main` for the workspace terminal and authenticated Git. Without
+the map the original single-agent address is preserved.
+
+The foreground terminal routes an explicit working directory such as
+`/workspaces/frontend/src` to the corresponding sub-agent via Coder SSH.
+Each call opens a fresh project connection and checks the same workspace
+and build as the parent. Use the standard `/workspaces/<agent>` layout,
+Bash and distinct agent names. Other layouts need separate configuration
+work. The map controls routing and does not isolate a user with Docker
+access on the parent. Review the project definition before starting it.
