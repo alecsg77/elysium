@@ -20,6 +20,7 @@ resources:
   - hermes-agent-oidc-sealed-secret.yaml
   - hermes-agent-service.yaml
   - hermes-agent-webapp-auth-sealed-secret.yaml
+  - hermes-agent-webhook-service.yaml
   - hermes-kb-assets-pvc.yaml
   - openclaw-backup-repository-pv.yaml
   - openclaw-backup-repository-pvc.yaml
