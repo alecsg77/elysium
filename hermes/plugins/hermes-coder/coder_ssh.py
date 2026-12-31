@@ -14,6 +14,7 @@ from . import coder_bridge as bridge, ssh_proxy
 class CoderSSH(SSHEnvironment):
     def __init__(self, cwd, timeout, persistent=True, *, agent="", parent=None):
         mapping = ssh_proxy.route(bridge)
+        self.initial_cwd = cwd
         self.project_root = None
         if mapping:
             project, _, _, spec = mapping
@@ -39,9 +40,12 @@ class CoderSSH(SSHEnvironment):
         if self.project_root:
             if agent and agent != self.agent:
                 raise RuntimeError("Workdir belongs to a different project")
-            kwargs["allow_cwd_fallback"] = False
-            if cwd == os.environ.get("HERMES_KANBAN_WORKSPACE"):
+            # Hermes passes the launch cwd again on execute. Only translate
+            # inherited defaults, never redirect an explicit workdir on failure.
+            inherited = kwargs.get("allow_cwd_fallback", False)
+            if inherited and cwd in (self.initial_cwd, os.environ.get("HERMES_KANBAN_WORKSPACE")):
                 cwd = self.project_root
+            kwargs["allow_cwd_fallback"] = False
         if self.agent or not agent:
             return super().execute(command, cwd=cwd, **kwargs)
         # One foreground command per child connection. Never change the shared

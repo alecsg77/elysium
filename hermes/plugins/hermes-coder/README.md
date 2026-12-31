@@ -266,7 +266,12 @@ The adapter serializes starts for each workspace within the profile, uses
 the existing build API, checks the build again and resumes only an existing
 container matching the parent checkout's local-folder label. It never runs
 a checkout's initialization scripts to create a missing container. SSH
-targets the approved agent at /workspaces/<agent>. Coder autostop owns
+targets the approved agent at `/workspaces/<agent>`. For mapped tasks the
+foreground terminal translates the inherited launch directory and Kanban
+scratch directory to this root. An explicit workdir is never redirected.
+After a Hermes upgrade, check the first terminal call without a workdir
+and confirm that a missing explicit path fails (tested with Hermes 1.0.6).
+Coder autostop owns
 shutdown. Shared workspaces are suitable only for mutually trusted projects.
 Concurrent writes to a checkout still need separate branches and worktrees.
 
