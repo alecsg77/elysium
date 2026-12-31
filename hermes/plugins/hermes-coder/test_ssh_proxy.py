@@ -74,3 +74,67 @@ class ProxyTest(unittest.TestCase):
                      "/workspaces/-bad", "/workspaces/a.b", "/tmp/../workspaces/demo"):
             with self.assertRaises(ValueError):
                 ssh_proxy.project_agent(path)
+
+class ProjectTest(unittest.TestCase):
+    def setUp(self):
+        from contextlib import nullcontext
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.bridge = Mock(STATE=Path(tmp.name))
+        self.bridge.current.return_value = {"owner": "example"}
+        self.bridge.locked.return_value = nullcontext()
+        self.uid, self.build = str(uuid4()), str(uuid4())
+        self.bridge.workspace.return_value = (self.uid, self.build, "running")
+        self.item = dict(owner="example", template="dev", id=self.uid, ssh_user="coder",
+                         ssh_agents={"demo": "node", "other": "dev"},
+                         projects={"p_demo": {"agent": "demo", "directory": "demo"}})
+        self.path = self.bridge.STATE / "workspaces.json"
+        self.path.write_text(json.dumps({"shared": self.item}))
+
+    def test_exact_project_and_agent(self):
+        for project, agent in [("p_other", "demo"), ("p_demo", "other"), ("p_demo", "")]:
+            with self.assertRaises(RuntimeError):
+                ssh_proxy.destination(self.bridge, agent, project=project, start=True)
+        self.bridge.workspace.assert_not_called()
+        self.bridge.transition.assert_not_called()
+
+    def test_cold_start_and_proxy_recheck(self):
+        self.bridge.transition.return_value = self.build
+        running = self.bridge.workspace.return_value
+        self.bridge.workspace.side_effect = [(self.uid, str(uuid4()), "stopped"), running, running, running]
+        target = ssh_proxy.destination(self.bridge, "demo", project="p_demo", start=True)
+        self.assertEqual(target, ("shared.demo", "node", self.build))
+        self.bridge.transition.assert_called_once_with("shared", self.uid, "start", "dev")
+        ssh_proxy.connect(self.bridge, target, "p_demo")
+        self.assertEqual(self.bridge.transition.call_count, 1)
+
+    def test_build_replaced(self):
+        self.bridge.workspace.side_effect = [self.bridge.workspace.return_value,
+                                              (self.uid, str(uuid4()), "running")]
+        with self.assertRaises(RuntimeError):
+            ssh_proxy.destination(self.bridge, "demo", project="p_demo", start=True)
+        self.bridge.coder.assert_not_called()
+
+    def test_ambiguous(self):
+        self.path.write_text(json.dumps({"shared": self.item, "other": self.item}))
+        with self.assertRaises(RuntimeError):
+            ssh_proxy.route(self.bridge, "p_demo")
+
+    def test_project_from_dispatcher(self):
+        import sqlite3
+        from unittest.mock import patch
+        db = self.bridge.STATE / "test.db"
+        with sqlite3.connect(db) as conn:
+            conn.execute("CREATE TABLE tasks(id,project_id)")
+            conn.execute("INSERT INTO tasks VALUES ('sample','p_demo')")
+        with patch.dict(ssh_proxy.os.environ, HERMES_KANBAN_TASK="sample", HERMES_KANBAN_DB=str(db)):
+            self.assertEqual(ssh_proxy.route(self.bridge)[1], "shared")
+        with patch.dict(ssh_proxy.os.environ, HERMES_KANBAN_TASK="other", HERMES_KANBAN_DB=str(db)):
+            with self.assertRaises(RuntimeError):
+                ssh_proxy.route(self.bridge)
+
+    def test_no_shell_directory(self):
+        for path in ["../other", "", "a;echo", "a/b", "one two"]:
+            with self.assertRaises(RuntimeError):
+                ssh_proxy.resume_container(self.bridge, "shared", path)
+        self.bridge.coder.assert_not_called()

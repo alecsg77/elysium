@@ -9,11 +9,11 @@ import time
 
 import requests
 
-from . import coder_bridge as bridge
+from . import coder_bridge as bridge, ssh_proxy
 
 SCHEMA = {
     "name": "coder_git",
-    "description": ("Run authenticated Git in a running approved Coder workspace. Directory is a "
+    "description": ("Run authenticated Git. Omit workspace and directory for mapped Kanban projects. Directory is a "
                     "single folder relative to workspace home. Clone a new directory, fetch one "
                     "origin tracking ref without checkout, or push a clean feature branch at its "
                     "exact 40-character HEAD after publication is authorized. No force or merge."),
@@ -25,9 +25,10 @@ SCHEMA = {
             "repository": {"type": "string", "description": "GitHub owner/name without .git"},
             "directory": {"type": "string"},
             "branch": {"type": "string"},
+            "workflows": {"type": "boolean", "description": "Only for explicitly approved workflow pushes in enabled projects."},
             "sha": {"type": "string", "description": "Required for push"},
         },
-        "required": ["action", "workspace", "repository", "directory", "branch"],
+        "required": ["action", "repository", "branch"],
         "additionalProperties": False,
     },
 }
@@ -66,16 +67,19 @@ def app_credentials():
 
 
 @contextmanager
-def installation(repository, write):
+def installation(repository, write, workflows=False):
     installation_id, signed = app_credentials()
     root = "https://api.github.com"
     permission = "write" if write else "read"
+    requested = {"contents": permission}
+    if workflows:
+        requested["workflows"] = "write"
     with requests.Session() as api:
         api.trust_env = False
         response = api.post(f"{root}/app/installations/{installation_id}/access_tokens",
                             headers={"Authorization": "Bearer " + signed},
                             json={"repositories": [repository.split("/")[1]],
-                                  "permissions": {"contents": permission}},
+                                  "permissions": requested},
                             allow_redirects=False, timeout=15)
         if response.status_code != 201:
             raise Refused(f"GitHub token issuance failed ({response.status_code})")
@@ -84,7 +88,8 @@ def installation(repository, write):
         api.headers["Authorization"] = "Bearer " + token
         try:
             permissions = grant["permissions"]
-            if permissions.get("contents") != permission or set(permissions) - {"contents", "metadata"}:
+            if (any(permissions.get(k) != v for k, v in requested.items())
+                    or set(permissions) - set(requested) - {"metadata"}):
                 raise Refused("Unexpected GitHub permissions")
             info = api.get(f"{root}/repos/{repository}", allow_redirects=False, timeout=15)
             if info.status_code != 200 or info.json()["full_name"].lower() != repository.lower():
@@ -151,7 +156,7 @@ esac
 """
 
 
-def run(workspace, action, repository, directory, branch, sha=""):
+def run(workspace, action, repository, directory, branch, sha="", workflows=False):
     validate(action, repository, directory, branch, sha)
     if action != "push":
         sha = ""
@@ -165,7 +170,7 @@ def run(workspace, action, repository, directory, branch, sha=""):
     if uid != target["id"] or status != "running":
         raise Refused("Check workspace identity and running state")
     command = shlex.join(["sh", "-c", REMOTE, "git", action, repository, directory, branch, sha])
-    with installation(repository, action == "push") as (token, default):
+    with installation(repository, action == "push", workflows) as (token, default):
         if action == "push" and branch == default:
             raise Refused("Default branch push forbidden")
         credential = f"protocol=https\nhost=github.com\npath={repository}.git\nusername=x-access-token\npassword={token}\n\n"
@@ -182,6 +187,22 @@ def run(workspace, action, repository, directory, branch, sha=""):
 
 def handle(args, **kwargs):
     try:
+        args = dict(args)
+        mapping = ssh_proxy.route(bridge)
+        if args.get("workflows") and not (mapping and args["action"] == "push"
+                                         and mapping[3].get("allow_workflows") is True):
+            raise Refused("Workflow push is not enabled for this project")
+        if mapping:
+            _, name, item, spec = mapping
+            if (args.get("workspace", name) not in (name, item["owner"] + "/" + name)
+                    or args["repository"] != spec["repository"]
+                    or args.get("directory", spec["directory"]) != spec["directory"]):
+                raise Refused("Git target does not match the assigned project")
+            args.update(workspace=name, directory=spec["directory"])
+            validate(args["action"], args["repository"], spec["directory"], args["branch"], args.get("sha", ""))
+            ssh_proxy.ensure_running(bridge, name, item)
+        elif not args.get("workspace") or not args.get("directory"):
+            raise Refused("Specify workspace and directory")
         return json.dumps(run(**args))
     except Refused as exc:
         return json.dumps({"error": str(exc)})
