@@ -82,7 +82,7 @@ def coder(*args, tunnel=False, stdio_proxy=False, **kwargs):
     if tunnel:
         return subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    result = subprocess.run(command, stderr=subprocess.DEVNULL, env=env, check=False, timeout=180, **kwargs)
+    result = subprocess.run(command, stderr=subprocess.DEVNULL, env=env, check=False, timeout=kwargs.pop("timeout", 180), **kwargs)
     if result.returncode:
         raise RuntimeError(f"Coder {args[0]} failed ({result.returncode})")
     return result.stdout

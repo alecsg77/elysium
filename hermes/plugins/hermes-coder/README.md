@@ -197,11 +197,11 @@ Run `python3 -B -m unittest discover` here for offline tests.
 
 ### Optional SSH terminal for development
 
-In a dedicated Git profile, set `"ssh_user": "coder"` on exactly one
+In a legacy single-workspace Git profile, set `"ssh_user": "coder"` on exactly one
 approved entry in `workspaces.json`. Use the actual workspace username.
 Set `terminal.backend` to `coder_ssh` and `terminal.cwd` to its absolute
 home directory in the profile. Reload the plugin and start a fresh session.
-Start the workspace via Coder MCP before using the terminal. Check identity,
+For unmapped profiles start the workspace via Coder MCP before using the terminal. Check identity,
 working directory and checkout before editing. Close the session before
 stopping or rebuilding the workspace. Restore the previous terminal settings
 and remove `ssh_user` to revert.
@@ -233,3 +233,45 @@ and build as the parent. Use the standard `/workspaces/<agent>` layout,
 Bash and distinct agent names. Other layouts need separate configuration
 work. The map controls routing and does not isolate a user with Docker
 access on the parent. Review the project definition before starting it.
+
+### Project routing for Kanban workers
+
+Enable mapping only in a dedicated Developer profile. An example private
+`.coder-git/workspaces.json` for two existing Dev Containers follows.
+Keep installation-specific values out of the repository.
+
+```json
+{
+  "shared": {
+    "owner": "example",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "template": "development",
+    "ssh_user": "coder",
+    "ssh_agents": {"web": "node", "api": "dev"},
+    "projects": {
+      "p_example1": {"agent": "web", "directory": "frontend", "repository": "example/web"},
+      "p_example2": {"agent": "api", "directory": "backend", "repository": "example/api"}
+    }
+  }
+}
+```
+
+With any projects mapping present, use a dispatched task with a trusted
+project ID. The adapter reads the task from the dispatcher-provided SQLite
+database in read-only mode. An absent, unknown or ambiguous project fails
+closed. Keep the Project without a primary folder for a remote checkout.
+There is no implicit synchronization of Kanban scratch files.
+
+The adapter serializes starts for each workspace within the profile, uses
+the existing build API, checks the build again and resumes only an existing
+container matching the parent checkout's local-folder label. It never runs
+a checkout's initialization scripts to create a missing container. SSH
+targets the approved agent at /workspaces/<agent>. Coder autostop owns
+shutdown. Shared workspaces are suitable only for mutually trusted projects.
+Concurrent writes to a checkout still need separate branches and worktrees.
+
+Load the coder-git skill for the worker. Omit workspace and directory on
+mapped Git calls. Workflow pushes additionally require an explicit
+`allow_workflows: true` on that project, `workflows: true` on that push,
+and Workflows write on the installation. Leave disabled by default.
+Restore the previous profile and mapping together before reverting the plugin.

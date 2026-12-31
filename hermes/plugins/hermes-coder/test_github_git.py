@@ -98,3 +98,21 @@ class GitTests(unittest.TestCase):
         self.assertEqual(json.loads(git.handle(self.params))["sha"], HEAD)
         self.assertEqual(self.bridge.coder.call_args.args[:4],
                          ("ssh", "--disable-autostart", "project.main", "--"))
+
+    def test_project_git_and_workflow_scope(self):
+        spec = dict(agent="demo", directory="checkout", repository="org/repo")
+        args = {k: v for k, v in self.params.items() if k not in ("workspace", "directory")}
+        with patch.object(git.ssh_proxy, "route", return_value=(
+                "p_example", "project", {"owner": "example"}, spec)), \
+                patch.object(git.ssh_proxy, "ensure_running"):
+            for extra in ({"workflows": True}, {"workspace": "other"},
+                          {"directory": "other"}, {"repository": "org/other"}):
+                self.assertIn("error", json.loads(git.handle(dict(args, **extra))))
+            self.api.post.assert_not_called()
+            self.assertEqual(json.loads(git.handle(args))["sha"], HEAD)
+            spec["allow_workflows"] = True
+            self.grant["permissions"]["workflows"] = "write"
+            self.assertEqual(json.loads(git.handle(dict(args, workflows=True)))["sha"], HEAD)
+            self.assertEqual(self.api.post.call_args.kwargs["json"]["permissions"],
+                             {"contents": "write", "workflows": "write"})
+            self.assertIn("error", json.loads(git.handle(dict(args, action="fetch", workflows=True))))

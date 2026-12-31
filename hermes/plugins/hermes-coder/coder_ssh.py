@@ -1,4 +1,5 @@
 """Hermes SSH terminal with a profile-scoped, authenticated Coder transport."""
+import os
 import shlex
 import shutil
 import sys
@@ -12,7 +13,13 @@ from . import coder_bridge as bridge, ssh_proxy
 
 class CoderSSH(SSHEnvironment):
     def __init__(self, cwd, timeout, persistent=True, *, agent="", parent=None):
-        target = ssh_proxy.destination(bridge, agent)
+        mapping = ssh_proxy.route(bridge)
+        self.project_root = None
+        if mapping:
+            project, _, _, spec = mapping
+            agent = spec["agent"]
+            self.project_root = cwd = "/workspaces/" + agent
+        target = ssh_proxy.destination(bridge, agent, start=bool(mapping))
         address, user, build = target
         workspace, _, suffix = address.partition(".")
         self.pinned = (workspace, build)
@@ -20,6 +27,8 @@ class CoderSSH(SSHEnvironment):
         if parent and self.pinned != parent:
             raise RuntimeError("Workspace changed, reopen the terminal")
         args = [sys.executable, "-IB", str(Path(ssh_proxy.__file__).resolve()), str(bridge.STATE), *target]
+        if mapping:
+            args.append(project)
         # OpenSSH expands percent tokens even inside shell quotes.
         self.proxy = shlex.join(args).replace("%", "%%")
         super().__init__(host="coder-" + build + ("-" + suffix if suffix else ""), user=user, cwd=cwd or "~", timeout=timeout,
@@ -27,6 +36,12 @@ class CoderSSH(SSHEnvironment):
 
     def execute(self, command, cwd="", **kwargs):
         agent = ssh_proxy.project_agent(cwd)
+        if self.project_root:
+            if agent and agent != self.agent:
+                raise RuntimeError("Workdir belongs to a different project")
+            kwargs["allow_cwd_fallback"] = False
+            if cwd == os.environ.get("HERMES_KANBAN_WORKSPACE"):
+                cwd = self.project_root
         if self.agent or not agent:
             return super().execute(command, cwd=cwd, **kwargs)
         # One foreground command per child connection. Never change the shared
