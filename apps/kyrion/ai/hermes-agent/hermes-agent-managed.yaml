@@ -1,11 +1,6 @@
 auth:
   adopt_external_logins: false
 
-gateway:
-  api_server:
-    # Allow a reviewer to start while the submitting run finishes.
-    max_concurrent_runs: 2
-
 webapp:
   enabled: true
   host: 0.0.0.0
