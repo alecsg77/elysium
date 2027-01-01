@@ -30,6 +30,12 @@ def task_project():
     """Only trust the dispatcher's task record, never a project in prompt text."""
     task = os.environ.get("HERMES_KANBAN_TASK")
     if not task:
+        # Optional sibling plugin, loaded only from this profile's installed code.
+        home = Path(__file__).resolve().parents[2]
+        if (home / ".paperclip/bridge.json").is_file():
+            from runpy import run_path
+            resolver = home / "plugins/paperclip-report/assignment.py"
+            return run_path(str(resolver))["project"]()
         return None
     db = Path(os.environ["HERMES_KANBAN_DB"]).as_uri()
     with closing(sqlite3.connect(db + "?mode=ro", uri=True)) as conn:
@@ -42,6 +48,8 @@ def task_project():
 def route(bridge, project=None):
     targets = json.loads((bridge.STATE / "workspaces.json").read_text())
     if not any("projects" in item for item in targets.values()):
+        if (bridge.STATE.parent / ".paperclip/bridge.json").is_file():
+            raise RuntimeError("Paperclip requires explicit project mappings")
         return None
     project = project or task_project()
     matches = [(name, item, item["projects"][project]) for name, item in targets.items()

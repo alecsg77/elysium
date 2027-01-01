@@ -24,6 +24,16 @@ class ProxyTest(unittest.TestCase):
     def configure(self, **items):
         (self.bridge.STATE / "workspaces.json").write_text(json.dumps(items))
 
+    def test_no_default_workspace_with_bridge(self):
+        self.bridge.STATE = self.bridge.STATE / ".coder-git"
+        self.bridge.STATE.mkdir()
+        self.configure(project=self.item)
+        settings = self.bridge.STATE.parent / ".paperclip"
+        settings.mkdir()
+        (settings / "bridge.json").write_text("{}")
+        with self.assertRaisesRegex(RuntimeError, "explicit project"):
+            ssh_proxy.route(self.bridge)
+
     def test_proxy(self):
         ssh_proxy.connect(self.bridge, self.target)
         self.bridge.workspace.assert_called_once_with("project", "dev")
