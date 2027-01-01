@@ -2,6 +2,9 @@
 import json
 import shutil
 import subprocess
+from uuid import UUID
+
+import requests
 
 from .assignment import ROOT, assignment, read, session_key
 
@@ -21,7 +24,7 @@ def submission(args, **kwargs):
 
 def report(args, **kwargs):
     try:
-        config, row = assignment(session_key(), args["run_id"])
+        config, row = assignment(session_key(), str(UUID(args["run_id"])))
         status = args["status"]
         comment = args["comment"].strip()
         review = config["role"] == "reviewer"
@@ -30,6 +33,22 @@ def report(args, **kwargs):
             return '{"error":"Invalid disposition or missing evidence"}'
         # Paperclip records an active reviewer's in_progress as a return for changes.
         target = "in_progress" if status == "changes_requested" else status
+        if target == "blocked":
+            # The upstream helper has no unblockDescriptor flag. Agents may
+            # name only themselves as the owner of the recovery action.
+            response = requests.patch(
+                config["url"].rstrip("/") + "/api/issues/" + row["id"],
+                headers={"Authorization": "Bearer " + config["key"]["token"],
+                         "X-Paperclip-Run-Id": row["executionRunId"]},
+                json={"status": target, "comment": comment, "unblockDescriptor": {
+                    "owner": {"agentId": config["agent"]}, "action": comment}},
+                timeout=18, allow_redirects=False,
+            )
+            if response.status_code != 200:
+                return json.dumps({"error": "Report refused", "http": response.status_code})
+            out = response.json()
+            return json.dumps({"confirmed": out["id"] == row["id"] and out["status"] == target,
+                               "task": row["identifier"], "status": out["status"]})
         result = subprocess.run(
             [shutil.which("node"), "paperclip-task.mjs", "update-status",
              "--issue", row["id"], "--status", target, "--comment-file", "-"],
@@ -40,7 +59,12 @@ def report(args, **kwargs):
                  "PAPERCLIP_AGENT_ID": config["agent"], "PAPERCLIP_COMPANY_ID": config["company"]},
         )
         if result.returncode:
-            return json.dumps({"error": "Report refused", "http": json.loads(result.stderr).get("status")})
+            # API errors are JSON on stdout. Never echo helper or server text.
+            try:
+                code = json.loads(result.stdout)["status"]
+            except (ValueError, KeyError, TypeError):
+                code = None
+            return json.dumps({"error": "Report refused", "http": code if isinstance(code, int) else None})
         out = json.loads(result.stdout)["issue"]
         expected = target
         if not review and status == "done" and (row.get("executionPolicy") or {}).get("stages"):
@@ -60,7 +84,7 @@ def register(ctx):
         ("paperclip_report", report, "Report once per active Paperclip run. Developer done submits to review if configured. Reviewer done accepts, changes_requested returns to author.", {
             "run_id": {"type": "string", "description": "Current Paperclip Run ID"},
             "status": {"type": "string", "enum": ["done", "blocked", "changes_requested"]},
-            "comment": {"type": "string", "description": "Evidence or actionable feedback, no secrets, max 1000 characters"},
+            "comment": {"type": "string", "description": "Evidence or actionable feedback. For blocked include the cause and next recovery action. No secrets, max 1000 characters"},
         }),
     ]:
         schema = {"name": name, "description": description, "parameters": {

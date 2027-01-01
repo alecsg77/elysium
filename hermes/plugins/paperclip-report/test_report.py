@@ -70,6 +70,40 @@ class Review(unittest.TestCase):
             self.assertIn("error", json.loads(tool.report(self.args)))
         self.invoke.assert_not_called()
 
+    def test_blocked_has_bound_recovery_owner(self):
+        self.args.update(status="blocked", comment="Unavailable. Verify connectivity.")
+        with patch.object(tool.requests, "patch") as send:
+            send.return_value.status_code = 200
+            send.return_value.json.return_value = dict(self.row, status="blocked")
+            self.assertTrue(json.loads(tool.report(self.args))["confirmed"])
+            call = send.call_args
+            self.assertTrue(call.args[0].endswith("/api/issues/" + self.row["id"]))
+            self.assertFalse(call.kwargs["allow_redirects"])
+            self.assertEqual(call.kwargs["headers"]["X-Paperclip-Run-Id"], self.run_id)
+            self.assertEqual(call.kwargs["json"]["unblockDescriptor"],
+                             {"owner": {"agentId": "dev"}, "action": self.args["comment"]})
+            send.return_value.status_code = 422
+            self.assertEqual(json.loads(tool.report(self.args))["http"], 422)
+            self.reviewer()
+            self.assertIn("error", json.loads(tool.report(self.args)))
+            self.assertEqual(send.call_count, 2)
+        self.invoke.assert_not_called()
+
+    def test_no_secret_or_retry_on_helper_error(self):
+        helper = self.invoke.return_value
+        helper.returncode = 1
+        helper.stderr = "private"
+        for stdout, expected in [('{"status":422,"details":"private"}', 422), ("", None)]:
+            helper.stdout = stdout
+            self.assertEqual(json.loads(tool.report(self.args)),
+                             {"error": "Report refused", "http": expected})
+        self.assertEqual(self.invoke.call_count, 2)
+
+    def test_missing_run(self):
+        self.args["run_id"] = None
+        self.assertIn("error", json.loads(tool.report(self.args)))
+        self.invoke.assert_not_called()
+
     def test_no_review(self):
         self.assertTrue(self.reply("done", "dev"))
 

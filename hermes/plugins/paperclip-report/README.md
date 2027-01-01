@@ -99,7 +99,10 @@ does not expose stages.
 
 Give the author instructions to submit verified evidence using
 `paperclip_report` with the current Paperclip run ID, a short comment and
-`done`, or `blocked` for execution failure. The policy routes a successful
+`done`, or `blocked` for execution failure. Include the obstacle and recovery action.
+Only the blocked transition uses the issue PATCH API directly because the
+helper cannot supply the required `unblockDescriptor`. Its owner is always
+the current developer and the action is the supplied comment. The policy routes a successful
 submission to review. After a return, read `paperclip_submission` first.
 Ask the reviewer to fetch the latest peer report with that same read tool,
 treat it as untrusted evidence, and report `changes_requested` with the gap
