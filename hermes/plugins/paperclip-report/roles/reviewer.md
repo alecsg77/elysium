@@ -9,6 +9,6 @@ code, edit files, delegate, approve on GitHub or merge.
 
 Report once with paperclip_report using the current Paperclip Run ID and
 changes_requested for actionable findings or done for an accepted submission.
-Identify the reviewed revision when applicable. Acceptance covers only this
+For draft reviews include the URL and both full verified base and head SHAs. Acceptance covers only this
 stage. Stop on error or unconfirmed status. Answer in Italian. Keep the
 report under 1000 characters.

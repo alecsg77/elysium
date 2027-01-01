@@ -132,3 +132,66 @@ class Review(unittest.TestCase):
             dict(authorAgentId="review", createdByRunId="abc", createdAt="1", body="evidence"),
             dict(authorAgentId="other", createdByRunId="def", createdAt="2", body="ignored")]):
             self.assertEqual(json.loads(tool.submission({}))["peer_comment"], "evidence")
+
+
+class Handoff(unittest.TestCase):
+    def setUp(self):
+        self.dev = dict(role="developer", company="org", agent="author", reviewer="peer")
+        self.source = dict(id=str(uuid4()), identifier="TEST-1", projectId="p", originId="key",
+                           originKind="task_bridge", companyId="org", status="done", assigneeAgentId="peer",
+                           executionState=dict(status="completed", lastDecisionOutcome="approved",
+                                               returnAssignee={"agentId": "author"}))
+        current = dict(identifier="TEST-2", projectId="p", originId="key", blockedBy=[{"id": self.source["id"]}])
+        self.enterContext(patch.object(tool, "assignment", return_value=(self.dev, current)))
+        self.enterContext(patch.object(tool, "session_key"))
+        self.comments = [dict(authorAgentId=name, body=name, createdAt="1", createdByRunId="run")
+                         for name in ("author", "peer")]
+
+    def submit(self):
+        with patch.object(tool, "read", side_effect=[self.source, self.comments]):
+            return json.loads(tool.submission({}))
+
+    def test_delivery(self):
+        self.assertEqual(self.submit(), dict(task="TEST-2", approved_task="TEST-1",
+                                             peer_comment="peer", author_comment="author"))
+
+    def test_mismatch_or_missing_review(self):
+        for key in ("companyId", "originId", "projectId", "status", "assigneeAgentId", "originKind"):
+            with patch.dict(self.source, {key: "wrong"}):
+                self.assertIn("error", self.submit())
+        with patch.dict(self.source["executionState"], lastDecisionOutcome="changes_requested"):
+            self.assertIn("error", self.submit())
+        self.comments[1]["deletedAt"] = "2"
+        self.assertIn("error", self.submit())
+
+
+class Intake(unittest.TestCase):
+    def setUp(self):
+        self.args = dict(project="demo", mode="draft", request_key="one", title="Example", request="Change")
+        settings = {"bridge": "bridge.json", "projects": {"demo": ["draft", "analysis"]}}
+        cfg = dict(role="developer", agent="author", reviewer="peer", projects={"demo": "project"})
+        self.enterContext(patch.object(Path, "read_text", side_effect=[json.dumps(settings), json.dumps(cfg)]))
+        self.receipt = self.enterContext(patch.object(tool.intake, "receipt"))
+        self.create = self.enterContext(patch.object(tool.intake, "create"))
+        self.work = dict(identifier="TEST-1", id=str(uuid4()),
+                         executionPolicy=dict(stages=[dict(type="review", participants=[dict(agentId="peer")])]))
+
+    def test_delivery_depends_on_review(self):
+        self.create.side_effect = [self.work, dict(identifier="TEST-2")]
+        self.assertEqual(json.loads(tool.intake.submit(self.args)), dict(work="TEST-1", delivery="TEST-2"))
+        self.assertFalse(self.receipt.call_args.args[-1])
+        self.assertEqual(self.create.call_args.kwargs["blockedByIssueIds"], [self.work["id"]])
+
+    def test_partial_failure_exposes_work_id(self):
+        self.create.side_effect = [self.work, TimeoutError()]
+        self.assertEqual(json.loads(tool.intake.submit(self.args)), dict(work="TEST-1", error="TimeoutError"))
+        self.assertTrue(self.receipt.call_args.args[-1])
+
+    def test_analysis_has_no_publication(self):
+        self.create.return_value = self.work
+        self.assertEqual(json.loads(tool.intake.submit(dict(self.args, mode="analysis"))), dict(work="TEST-1"))
+        self.create.assert_called_once()
+
+    def test_unknown_project(self):
+        self.assertIn("error", json.loads(tool.intake.submit(dict(self.args, project="other"))))
+        self.create.assert_not_called()

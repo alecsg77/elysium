@@ -6,18 +6,42 @@ from uuid import UUID
 
 import requests
 
+from . import intake
 from .assignment import ROOT, assignment, read, session_key
+
+
+def evidence(comments, peer):
+    reports = [c for c in comments if c.get("authorAgentId") == peer
+               and c.get("createdByRunId") and not c.get("deletedAt")]
+    return max(reports, key=lambda c: c["createdAt"], default={}).get("body")
 
 
 def submission(args, **kwargs):
     try:
         config, row = assignment(session_key())
         peer = config["author"] if config["role"] == "reviewer" else config["reviewer"]
-        comments = read(config, row["id"] + "/comments")
-        evidence = [c for c in comments if c.get("authorAgentId") == peer
-                    and c.get("createdByRunId") and not c.get("deletedAt")]
-        latest = max(evidence, key=lambda c: c["createdAt"], default={})
-        return json.dumps({"task": row["identifier"], "peer_comment": latest.get("body")})
+        result = {"task": row["identifier"]}
+        if config["role"] == "developer" and row.get("blockedBy"):
+            blocker, = row["blockedBy"]
+            source = str(UUID(blocker["id"]))
+            prior = read(config, source)
+            state = prior.get("executionState") or {}
+            if not (prior["id"] == source and prior["companyId"] == config["company"]
+                    and prior["originKind"] == "task_bridge" and prior["originId"] == row["originId"]
+                    and prior["projectId"] == row["projectId"] and prior["status"] == "done"
+                    and prior["assigneeAgentId"] == peer and peer != config["agent"]
+                    and state.get("status") == "completed" and state.get("lastDecisionOutcome") == "approved"
+                    and state["returnAssignee"]["agentId"] == config["agent"]):
+                raise ValueError("No matching accepted review")
+            comments = read(config, source + "/comments")
+            result["author_comment"] = evidence(comments, config["agent"])
+            if not result["author_comment"] or not evidence(comments, peer):
+                raise ValueError("Missing evidence")
+            result["approved_task"] = prior["identifier"]
+        else:
+            comments = read(config, row["id"] + "/comments")
+        result["peer_comment"] = evidence(comments, peer)
+        return json.dumps(result)
     except Exception as exc:
         return json.dumps({"error": type(exc).__name__})
 
@@ -79,6 +103,8 @@ def report(args, **kwargs):
 
 
 def register(ctx):
+    if intake.SETTINGS.is_file():
+        return intake.register(ctx)
     for name, handler, description, fields in [
         ("paperclip_submission", submission, "Read the latest peer evidence or feedback on this assignment.", {}),
         ("paperclip_report", report, "Report once per active Paperclip run. Developer done submits to review if configured. Reviewer done accepts, changes_requested returns to author.", {

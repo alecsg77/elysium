@@ -79,6 +79,47 @@ the selected mapping. A native Kanban mapping does not grant this to a
 separate Task Bridge mapping.
 No mapping is inferred from task titles, repository names or chat text.
 
+## Delegate from a trusted profile
+
+Install this plugin separately in the requesting profile. Before enabling it,
+create a private `$HERMES_HOME/.paperclip/intake.json` (0600). Its presence
+selects `paperclip_request` instead of the two worker tools. Restrict its
+`paperclip-intake` toolset to authorized platforms and trusted callers.
+
+```json
+{
+  "bridge": "/private/author/.paperclip/bridge.json",
+  "platforms": ["desktop", "cli"],
+  "projects": {"sample": ["analysis", "draft"], "other": ["analysis"]}
+}
+```
+
+The path references the author's scoped Task Bridge configuration on the
+same trusted host. No Board token is used. Project aliases must match its
+catalog. Keep the two worker profiles free of intake settings. For automation,
+use a separate analysis-only intake and explicitly select its toolset in
+the job. These modes constrain the task request. Enforce access separately
+on the worker and repository.
+
+Supply project, mode, a stable request_key, title and request. Reuse identical
+arguments after an interrupted submission. Check Paperclip before retrying,
+especially if a task was edited or the plugin upgraded. The API deduplicates
+each phase separately. A conflicting response fails closed. Private receipts
+under `.paperclip/receipts` contain issue identifiers and a pending flag.
+Investigate pending submissions and blocked or stalled issues out of band.
+
+Analysis ends after review. Explicitly authorized draft work also creates
+a dependent delivery via `blockedByIssueIds`. Enable `notify_user` for the
+author before using this mode. The delivery reads both reports through
+`paperclip_submission` only after independent acceptance. Check the URL,
+base and head again through the hosting service. Stop on stale evidence or
+failed checks. Human approval and merge remain separate.
+
+Test the dependency with a read-only pair first. Verify the second start
+time follows acceptance, the same IDs return on replay and no second run
+starts. Before retiring a prior queue, inventory unresolved work, preserve
+history and switch its producers. Keep unrelated boards active.
+
 ## Exercise a review
 
 Use the scoped author key to create a task via the official issue API with
