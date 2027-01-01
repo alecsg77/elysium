@@ -48,6 +48,28 @@ class Review(unittest.TestCase):
         self.assertFalse(self.reply("in_review", "wrong"))
         self.assertEqual(self.invoke.call_args.kwargs["env"]["PAPERCLIP_RUN_ID"], self.run_id)
 
+    def test_stale_run_cannot_report(self):
+        self.args["run_id"] = str(uuid4())
+        self.assertIn("error", json.loads(tool.report(self.args)))
+        self.invoke.assert_not_called()
+
+    def test_binding_follows_the_active_issue(self):
+        # A long-lived gateway may serve multiple projects from one profile.
+        self.cfg["projects"]["second"] = "other-project"
+        for project in self.cfg["projects"].values():
+            self.row.update(projectId=project, id=str(uuid4()), executionRunId=str(uuid4()))
+            self.args["run_id"] = self.row["executionRunId"]
+            self.assertTrue(self.reply("done", "dev"))
+            args = self.invoke.call_args
+            self.assertIn(self.row["id"], args.args[0])
+            self.assertEqual(args.kwargs["env"]["PAPERCLIP_RUN_ID"], self.args["run_id"])
+            self.assertNotIn(self.cfg["key"]["token"], args.args[0])
+
+    def test_foreign_session_cannot_report(self):
+        with patch.object(tool, "session_key", return_value="paperclip:company:other"):
+            self.assertIn("error", json.loads(tool.report(self.args)))
+        self.invoke.assert_not_called()
+
     def test_no_review(self):
         self.assertTrue(self.reply("done", "dev"))
 

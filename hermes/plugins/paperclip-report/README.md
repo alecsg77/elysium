@@ -1,6 +1,6 @@
 # Paperclip report
 
-Experimental integration for Hermes gateway sessions. The terminal runs in the
+Integration for Hermes gateway sessions. The terminal runs in the
 project environment. Reporting runs in the gateway profile, using the official
 [Task Bridge helper](https://github.com/paperclipai/paperclip/tree/master/packages/adapters/hermes/skills/paperclip-task-bridge).
 Keep the helper, Board credentials and scoped keys out of project workspaces.
@@ -9,31 +9,44 @@ hosting permissions.
 
 ## Install from a clean profile
 
-Use two existing named Hermes profiles and separate gateway agents. Set a
+Use two distinct named Hermes profiles and separate gateway agents.
+For a clean install create each profile with
+`hermes profile create "$PROFILE" --no-credentials` under an isolated home.
+The default profile can still supply fallback credentials. For a disposable
+test start with an empty home and no inherited credentials. Set a
 different API server key per profile and store each client reference in
 Paperclip's secret store. Use the profile-specific gateway URL ending in
-`/p/<profile>`, issue session strategy, wake on demand and a single run
-per agent. Keep the default dynamic input. A fixed input can omit the run
+`/p/<profile>`, issue session strategy, wake on demand and the default
+concurrency settings. Keep the default dynamic input. A fixed input can omit the run
 identity. Allow overlap at the shared gateway during agent handoff.
 
-Run in each selected profile as the gateway user. Use a reviewed full
+Run as the gateway user. Set PROFILE to the target profile name. Use a reviewed full
 commit for both plugins and keep the previous version for rollback.
 
 ```bash
-hermes plugins install alecsg77/elysium/hermes/plugins/paperclip-report --ref "$REVIEWED_SHA" --no-enable
-hermes plugins enable paperclip-report
+hermes -p "$PROFILE" plugins install alecsg77/elysium/hermes/plugins/paperclip-report --ref "$REVIEWED_SHA" --no-enable
+hermes -p "$PROFILE" plugins enable paperclip-report
 ```
 
-Include the `paperclip-report` toolset on the API server platform. For a
-review-only API profile it can be the sole toolset. Enable the
+Include the `paperclip-report` toolset on the API server platform. For repository
+review add only the read-only GitHub MCP tools for reading PRs, files and
+commits. For development enable terminal, file, coder-git and GitHub MCP.
+Bind the developer terminal to the Coder SSH provider. Keep the SSH backend
+and write access out of the reviewer profile. Scope any existing Kanban
+instructions to native Kanban jobs. Set the gateway adapter instructions
+from [developer](roles/developer.md) and [reviewer](roles/reviewer.md).
+Use the same roles for all projects. Enable the
 [Coder plugin](../hermes-coder/README.md) with project mappings for the author
 only. A profile is a configuration scope, not an OS isolation boundary.
 
 From the same reviewed Paperclip release as the server, copy
 `packages/adapters/hermes/skills/paperclip-task-bridge/paperclip-task.mjs`
 into `$HERMES_HOME/.paperclip/official/`. Verify its checksum against the
-reviewed source. Node must be on the gateway PATH. No helper is needed on
-the remote terminal.
+reviewed source. Node must be on the gateway PATH. Keep the helper on the gateway.
+The official MCP client reads a process-level run ID. A shared client cannot
+bind concurrent writes to the correct gateway session by that setting alone.
+The two tools below check the active assignment and pass the run ID to a
+single helper invocation. Do not expose a generic host command runner.
 
 Use a Board session to issue a separate key per agent with scope kind
 `task_bridge` and the selected project IDs. Revoke the bootstrap session.
@@ -60,6 +73,10 @@ across rotation. Drain outstanding work before replacing keys.
 
 In the author's Coder workspace file, map each `pc-<project-id>` to one
 approved project environment. Keep native Kanban mappings for their own jobs.
+Verify each repository, workspace identity and allowed operations separately.
+For an authorized workflow push, explicitly enable `allow_workflows` on
+the selected mapping. A native Kanban mapping does not grant this to a
+separate Task Bridge mapping.
 No mapping is inferred from task titles, repository names or chat text.
 
 ## Exercise a review
@@ -92,7 +109,9 @@ a write after an ambiguous response without inspecting the issue history.
 For acceptance, require an initial short revision, a reviewer request for
 the full revision, an updated submission and an independent acceptance on
 the same task. Check actual actor IDs, status history and terminal output.
-Repeat on a different project and after a restart. A successful adapter
+Run two assignments concurrently on distinct projects with stopped
+workspaces. Verify the checkout and revision for each independently.
+Repeat after a restart. A successful adapter
 exit alone is insufficient.
 
 ## Validation and rollback
