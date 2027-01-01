@@ -1,0 +1,4 @@
+name: notify-user
+version: 0.1.0
+description: Send a short delivery through the active profile's registered mobile connector.
+author: Elysium
