@@ -10,3 +10,6 @@ spec:
           env:
             - name: API_SERVER_HOST
               value: "0.0.0.0"
+            # Shared gateway file tools also check remote paths against process roots.
+            - name: HERMES_WRITE_SAFE_ROOT
+              value: /opt/data:/workspaces
