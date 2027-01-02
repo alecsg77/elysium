@@ -7,7 +7,7 @@ spec:
   interval: 24h
   url: https://github.com/n8n-io/n8n-hosting
   ref:
-    tag: v2.1.0
+    tag: v2.2.0
   ignore: |
     /*
     !/kubernetes
