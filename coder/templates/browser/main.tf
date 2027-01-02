@@ -220,7 +220,7 @@ resource "kubernetes_deployment_v1" "browser" {
         container {
           name = "chromium"
           # Keep the literal here for Renovate's Terraform manager. LinuxServer resets build numbers.
-          image             = "lscr.io/linuxserver/chromium:latest@sha256:0f5eaa917f8fbe5cfbf828f7e3951668babf4d9995aa851020d9cbeda31e8bfb"
+          image             = "lscr.io/linuxserver/chromium:latest@sha256:4b5f249b3f48ed0cd1908c97f8005e59cad9486cff28614299d9fb2f139e5cbd"
           image_pull_policy = "IfNotPresent"
           # Both desktop autostart and the menu use this wrapper. Patch only the
           # ephemeral container layer, before s6 starts any desktop processes.
